@@ -10,13 +10,24 @@ const cfg = (obj) => parseConfig(JSON.stringify(obj)).config;
 const names = new Map(fx.chats.data.chats.map((c) => [c.chat_id, c.name]));
 const many = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ chat_id: "oc_" + i, name: extra[i] ?? "group" + i }));
 
-test("resolveGroups: a named group at position 25 still makes the 20 fetched", () => {
+test("resolveGroups: only the named groups are fetched, however far down the list they are", () => {
   const chats = many(25, { 24: "backend" });
   const r = resolveGroups(chats, cfg({ filters: { lark_groups: ["backend"] } }));
+  assert.deepEqual(r.fetchIds, ["oc_24"]);
+  assert.deepEqual(r.warnings, []);
+});
+
+test("resolveGroups: more than 20 named groups are cut to 20 with a warning", () => {
+  const chats = many(25);
+  const r = resolveGroups(chats, cfg({ filters: { lark_groups: chats.map((c) => c.name) } }));
   assert.equal(r.fetchIds.length, 20);
-  assert.ok(r.fetchIds.includes("oc_24"));
-  assert.equal(r.fetchIds[0], "oc_24");
   assert.ok(r.warnings.some((w) => /20/.test(w)));
+});
+
+test("resolveGroups: an empty lark_groups fetches no group at all", () => {
+  const r = resolveGroups(many(3), cfg({ filters: { lark_groups: [] } }));
+  assert.deepEqual(r.fetchIds, []);
+  assert.deepEqual(r.notifyIds, []);
 });
 
 test("resolveGroups: '*' notifies for every group but still fetches only 20", () => {
@@ -28,7 +39,7 @@ test("resolveGroups: '*' notifies for every group but still fetches only 20", ()
 test("resolveGroups: only the named group is in notifyIds", () => {
   const r = resolveGroups(many(3, { 1: "backend" }), cfg({ filters: { lark_groups: ["backend"] } }));
   assert.deepEqual(r.notifyIds, ["oc_1"]);
-  assert.equal(r.fetchIds.length, 3);
+  assert.deepEqual(r.fetchIds, ["oc_1"]);
 });
 
 test("resolveGroups: an unknown name warns and does not throw; names match case-insensitively", () => {

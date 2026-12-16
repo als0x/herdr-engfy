@@ -205,7 +205,8 @@ const MAX_GROUPS = 20;
 const CHAT_CACHE_MS = 10 * 60_000;
 
 /**
- * Decide which groups to fetch (at most MAX_GROUPS, named ones first) and which of them notify.
+ * Decide which groups to fetch (only the named ones, or every followed group for "*"; at most MAX_GROUPS) and which of
+ * them notify.
  * @param {{chat_id: string, name: string}[]} chats followed groups, most active first
  */
 export function resolveGroups(chats, config) {
@@ -214,14 +215,12 @@ export function resolveGroups(chats, config) {
   const lower = new Set(wanted.map((g) => g.toLowerCase()));
   const warnings = [];
   const named = all ? [] : chats.filter((c) => lower.has(String(c.name).toLowerCase()));
-  const namedIds = new Set(named.map((c) => c.chat_id));
-  const rest = chats.filter((c) => !namedIds.has(c.chat_id));
   if (!all) {
     const found = new Set(named.map((c) => String(c.name).toLowerCase()));
     for (const g of wanted) if (!found.has(g.toLowerCase())) warnings.push(`grup "${g}" tidak ditemukan di grup yang lo ikuti`);
   }
-  const ordered = [...named, ...rest];
-  if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} grup diikuti, hanya ${MAX_GROUPS} yang dipantau (grup bernama didahulukan)`);
+  const ordered = all ? chats : named;
+  if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} grup dipilih, hanya ${MAX_GROUPS} yang dipantau`);
   return {
     fetchIds: ordered.slice(0, MAX_GROUPS).map((c) => c.chat_id),
     notifyIds: (all ? chats : named).map((c) => c.chat_id),

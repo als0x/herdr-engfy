@@ -197,9 +197,23 @@ test("relevel: an item keeps the level its group has under the CURRENT config, n
     filters: { ...DEFAULTS.filters, lark_groups: ["Backend | slack"] } };
   const next = relevel(state, config);
   assert.equal(next.items.a.level, "notify");
-  assert.equal(next.items.b.level, "list");
+  assert.equal(next.items.b, undefined, "a group that is not named is gone");
   assert.equal(next.items.c.level, "notify");
   assert.equal(next.items.d.level, "list");
   assert.equal(state.items.b.level, "notify", "the old state is not changed");
   assert.equal(relevel(next, config), next, "nothing to change returns the same state");
+});
+
+test("relevel drops the group items of a group that is not in lark_groups, and keeps everything else", async () => {
+  const { relevel } = await import("../mod/store.js");
+  const { DEFAULTS } = await import("../mod/config.js");
+  const it = (id, source, kind, meta) => [id, { id, source, kind, meta, level: "notify", key: "k", read: false, done: false, snoozeUntil: 0 }];
+  const state = { ...emptyState(), items: Object.fromEntries([
+    it("a", "lark", "group", "BE-DA Squad · Lark"), it("b", "lark", "group", "swat | Slack · Lark"),
+    it("c", "lark", "dm", "Lark · DM"), it("d", "gitlab", "mentioned", "proj · Rina"),
+  ]) };
+  const only = { ...DEFAULTS, filters: { ...DEFAULTS.filters, lark_groups: ["be-da squad"] } };
+  assert.deepEqual(Object.keys(relevel(state, only).items).sort(), ["a", "c", "d"]);
+  assert.deepEqual(Object.keys(relevel(state, { ...DEFAULTS, filters: { ...DEFAULTS.filters, lark_groups: [] } }).items).sort(), ["c", "d"]);
+  assert.deepEqual(Object.keys(relevel(state, DEFAULTS).items).sort(), ["a", "b", "c", "d"], "'*' keeps every group");
 });

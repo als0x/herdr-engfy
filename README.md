@@ -116,7 +116,7 @@ On macOS, herdr-app started from the Dock has no `node` on its PATH, so commands
 | --- | --- |
 | `interval_seconds` | Poll interval, default 45, minimum 5. |
 | `sources.<source>.<kind>` | `notify` (list and toast), `list` (silent) or `off`. |
-| `filters.lark_groups` | Group names that notify. `["*"]` is every group you follow; other groups stay listed, silently. |
+| `filters.lark_groups` | The groups to follow, by name. `["*"]` is every group you follow; with names, only those groups are fetched and shown. |
 | `filters.lark_group_only_mention` | `true`: only group messages that @ you. |
 | `filters.lark_bases` | Lark Bases whose automation messages get their own `base` item. |
 

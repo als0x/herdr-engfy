@@ -118,19 +118,27 @@ export function applyDelta(state, key, items, now) {
   };
 }
 
+const groupName = (meta) => String(meta ?? "").replace(/ · Lark$/, "");
+/** Whether `lark_groups` names this group ("*" names every group). */
+const groupWanted = (config, meta) => {
+  const wanted = config.filters.lark_groups;
+  return wanted.includes("*") || wanted.some((g) => g.toLowerCase() === groupName(meta).toLowerCase());
+};
+
 /**
  * An item's level when it arrived is not kept: after the config changes (a group added to or left out of `lark_groups`,
- * a kind from notify to list) every item gets the level the CURRENT config gives it. Returns the same state when
- * nothing changes.
+ * a kind from notify to list) every item gets the level the CURRENT config gives it, and the items of a group that
+ * `lark_groups` no longer names are removed. Returns the same state when nothing changes.
  */
 export function relevel(state, config) {
   let changed = false;
   const items = {};
   for (const [id, it] of Object.entries(state.items)) {
     let level = it.level;
+    if (it.source === "lark" && it.kind === "group" && !groupWanted(config, it.meta)) { changed = true; continue; }
     if (it.source === "gitlab") level = gitlabLevel(config, it.kind);
     else if (it.source === "lark" && ["dm", "group", "base", "approval"].includes(it.kind)) {
-      level = larkLevel(config, it.kind, String(it.meta ?? "").replace(/ · Lark$/, ""));
+      level = larkLevel(config, it.kind, groupName(it.meta));
     }
     if (level !== "off" && level !== it.level) { items[id] = { ...it, level }; changed = true; } else items[id] = it;
   }
