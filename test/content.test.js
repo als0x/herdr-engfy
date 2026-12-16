@@ -59,3 +59,33 @@ test("Chinese emoji codes show as emoji in a popup message and in the list title
   assert.equal(cardText("pake herdr tui [泪奔]"), "pake herdr tui 😭");
   assert.equal(parseMessage(m("interactive", '<card title="Halo">\nok [赞]\n</card>')).card.md, "ok 👍");
 });
+
+const ACTIONS = "[回复](https://applink.feishu.cn/a?x=1) [查看评论](https://applink.feishu.cn/b?y=2)";
+
+test("a Base reply card is translated, with or without a name, and its card title too", () => {
+  const named = parseMessage(m("interactive", `<card title="新增回复">\n@Rina Sari(ou_x1) 回复了记录 [Move invoice](https://t.larksuite.com/record/abc) 中的评论：oke sudah\n${ACTIONS}\n</card>`));
+  assert.equal(named.card.title, "New reply");
+  assert.equal(named.card.md, "Rina Sari replied to a comment on Move invoice: oke sudah\n[Reply](https://applink.feishu.cn/a?x=1) [View comment](https://applink.feishu.cn/b?y=2)");
+  const unnamed = parseMessage(m("interactive", `<card title="新增回复">\n@ou_f3c7306aad1dd50d2413 回复了记录 [Move invoice](https://t.larksuite.com/record/abc) 中的评论：oke\n</card>`));
+  assert.equal(unnamed.card.md, "Someone replied to a comment on Move invoice: oke");
+});
+
+test("the titles of the other Base cards are translated and the action links of a mention keep working", () => {
+  const mention = parseMessage(m("interactive", `<card title="评论提及">\n@Rina Sari(ou_x1) 在记录 [Move invoice](https://t.larksuite.com/record/abc) 的评论中提及了你： cek\n${ACTIONS}\n</card>`));
+  assert.equal(mention.card.title, "Comment mention");
+  assert.match(mention.card.md, /^Rina Sari mentioned you in a comment on Move invoice: cek\n\[Reply\]\(.*\) \[View comment\]\(.*\)$/);
+  assert.equal(parseMessage(m("interactive", '<card title="新增评论">\nx\n</card>')).card.title, "New comment");
+  assert.equal(parseMessage(m("interactive", '<card title="Halo">\nx\n</card>')).card.title, "Halo");
+});
+
+test("a Base card in the list title has no action links and no Chinese", () => {
+  const t = cardText(`<card title="新增回复">\n@ou_f3c7306aad1dd50d2413 回复了记录 [Move invoice](https://t.larksuite.com/record/abc) 中的评论：oke\n${ACTIONS}\n</card>`);
+  assert.equal(t, "Someone replied to a comment on Move invoice: oke");
+  assert.equal(cardText(`<card>@Rina Sari(ou_x1) 在记录 [R](https://t.larksuite.com/record/abc) 中新增了一条评论：ya\n${ACTIONS}\n</card>`), "Rina Sari commented on R: ya");
+});
+
+test("a comment or mention with no name, and a mention later in the text, are still translated", () => {
+  const body = "[Move invoice](https://t.larksuite.com/record/abc)";
+  assert.equal(cardText(`<card>@ou_f3c7306aad1dd50d2413 在记录 ${body} 中新增了一条评论：ya @Dimas(ou_y2) cek</card>`), "Someone commented on Move invoice: ya Dimas cek");
+  assert.equal(cardText(`<card>@ou_f3c7306aad1dd50d2413 在记录 ${body} 的评论中提及了你：tolong</card>`), "Someone mentioned you in a comment on Move invoice: tolong");
+});

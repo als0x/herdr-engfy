@@ -51,3 +51,28 @@ export function linkHtml(text) {
   }
   return found ? out + body(s.slice(at)) : null;
 }
+
+/**
+ * Markdown as plain words, for the one-line list and the toast: bold, italic, strike and code marks, headings, quote
+ * marks and backslash escapes dropped, a link shown as its words and a picture as "[gambar]". What is inside code is
+ * kept as it is, and arithmetic ("2 * 3"), snake_case and file globs ("*.json") are left alone.
+ */
+export function plainMd(s) {
+  const codes = [];
+  let t = String(s ?? "").replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_m, _fence, code) => "\u0000" + (codes.push(code.trim()) - 1) + "\u0000");
+  t = t.replace(/`+/g, "") // a code span cut off by a shortened title has no closing mark
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "[gambar]")
+    .replace(/\[((?:\\.|[^\]])+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/\*\*(?=\S)([\s\S]*?\S)\*\*/g, "$1")
+    .replace(/(^|[^\w])__(?=\S)([\s\S]*?\S)__(?=$|[^\w])/g, "$1$2")
+    .replace(/~~(?=\S)([\s\S]*?\S)~~/g, "$1")
+    .replace(/(^|[\s(])\*(?=\S)([^*\n]*?\S)\*(?=$|[\s).,;:!?])/g, "$1$2")
+    .replace(/(^|[^\w])_(?=\S)([^_\n]*?\S)_(?=$|[^\w])/g, "$1$2")
+    .replace(/\\([\\`*_{}[\]()#+\-.!|<>~])/g, "$1");
+  return t.replace(/\u0000(\d+)\u0000/g, (_m, i) => codes[Number(i)]);
+}
+
+/** A title for one line: Markdown as plain words, whitespace flattened, cut to `max`. */
+export const cleanTitle = (s, max) => cleanText(plainMd(s), max);

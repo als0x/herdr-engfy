@@ -18,7 +18,7 @@ import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark
 import { replyMode, replyLabel, defaultInThread, sendReply } from "./reply.js";
 import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
-import { cleanText } from "./text.js";
+import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
 import { inboxView, previewView, imageView } from "./ui.js";
 
@@ -362,7 +362,7 @@ export default class Inbox extends View {
       const space = it.source === "gitlab" ? matchSpace(it.project ?? null, list) : null;
       notify({
         title: (it.source === "gitlab" ? "GitLab · " : "Lark · ") + kindLabel(it.kind),
-        body: cleanText(it.title, 120),
+        body: cleanTitle(it.title, 120),
         level: "info",
         ...(space ? { action: { name: "space.select", args: { id: space } } } : {}),
       });

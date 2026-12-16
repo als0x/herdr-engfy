@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanText, emojify, linkHtml } from "../mod/text.js";
+import { cleanText, emojify, linkHtml, plainMd, cleanTitle } from "../mod/text.js";
 
 test("newlines and tabs become single spaces", () => {
   assert.equal(cleanText("a\nb\t c", 10), "a b c");
@@ -72,4 +72,33 @@ test("linkHtml is null without a web address, and never links another scheme", (
 
 test("linkHtml cannot be made to break out of the href", () => {
   assert.equal(linkHtml('https://x.io/"onmouseover="x'), '<a href="https://x.io/&quot;onmouseover=&quot;x">https://x.io/&quot;onmouseover=&quot;x</a>');
+});
+
+test("plainMd drops bold, italic, strike and inline code marks but keeps the words, and what is inside code", () => {
+  assert.equal(plainMd("**Run a command** `cd /tmp; rm -f *.json`"), "Run a command cd /tmp; rm -f *.json");
+  assert.equal(plainMd("fix: set `global.__currentYear` to the year"), "fix: set global.__currentYear to the year");
+  assert.equal(plainMd("_italic_ word and ~~gone~~ and __bold__"), "italic word and gone and bold");
+  assert.equal(plainMd("```js\nconst a = 1;\n```"), "js\nconst a = 1;");
+});
+
+test("plainMd leaves arithmetic, snake_case and file globs alone", () => {
+  assert.equal(plainMd("2 * 3 * 4 = 24"), "2 * 3 * 4 = 24");
+  assert.equal(plainMd("pakai snake_case_name dan a_b"), "pakai snake_case_name dan a_b");
+  assert.equal(plainMd("hapus *.json dan *.log"), "hapus *.json dan *.log");
+});
+
+test("plainMd removes headings, quote marks and backslash escapes, and shows links and pictures in words", () => {
+  assert.equal(plainMd("# Judul\n> kutipan\nisi"), "Judul\nkutipan\nisi");
+  assert.equal(plainMd("\\[Motul\\] Migration Member Attributes"), "[Motul] Migration Member Attributes");
+  assert.equal(plainMd("lihat [dokumen](https://x.io/d) dan ![Image](img_v3_abc)"), "lihat dokumen dan [gambar]");
+});
+
+test("cleanTitle is plainMd, flattened and cut", () => {
+  assert.equal(cleanTitle("Tabot: **Run a command**\n`ls -la`", 200), "Tabot: Run a command ls -la");
+  assert.equal(cleanTitle("**a** b c d e f", 6), "a b c…");
+  assert.equal(cleanTitle(undefined, 10), "");
+});
+
+test("plainMd drops a backtick whose code was cut off by a shortened title", () => {
+  assert.equal(plainMd("Tabot: **Run a command** `cd /tmp; rm -f *.js…"), "Tabot: Run a command cd /tmp; rm -f *.js…");
 });

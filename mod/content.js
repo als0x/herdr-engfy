@@ -7,15 +7,25 @@ export const MAX_BODY = 4000;
 
 const unescapeLink = (t) => t.replace(/\\([[\]])/g, "$1");
 const LINK = "\\[((?:\\\\.|[^\\]])+)\\]\\([^)]*\\)";
-const WHO = "^@?([\\s\\S]+?)\\(ou_[A-Za-z0-9]+\\)\\s*";
+// The author: "Name(ou_…)", or just "ou_…" when Lark has no name for them.
+const WHO = "^@?(?:([^()\\n]+?)\\(ou_[A-Za-z0-9]+\\)|ou_[A-Za-z0-9]+)\\s*";
 const MENTION = new RegExp(WHO + "在记录\\s*" + LINK + "\\s*的评论中提及了你[：:]\\s*");
 const COMMENT = new RegExp(WHO + "在记录\\s*" + LINK + "\\s*中新增了一条评论[：:]\\s*");
+const REPLY = new RegExp(WHO + "回复了记录\\s*" + LINK + "\\s*中的评论[：:]\\s*");
+const ACTION = "\\[(?:回复|查看评论)\\]\\([^)]*\\)";
+const ACTIONS_LINE = new RegExp("\\n?" + ACTION + "(?:\\s*" + ACTION + ")*\\s*$");
+const CARD_TITLES = { 评论提及: "Comment mention", 新增评论: "New comment", 新增回复: "New reply" };
+/** The Chinese title Lark puts on its Base cards, in English; any other title as it is. */
+const cardTitle = (t) => CARD_TITLES[t] ?? t;
 
 /** A bot card's text: wrapper removed, a Base comment card translated, mention ids dropped; links kept when asked. */
 export function cardMd(content, keepLinks) {
   let t = String(content ?? "").replace(/^\s*<card[^>]*>\s*/, "").replace(/<\/card>\s*$/, "");
-  t = t.replace(MENTION, (_m, who, rec) => `${who} mentioned you in a comment on ${unescapeLink(rec)}: `);
-  t = t.replace(COMMENT, (_m, who, rec) => `${who} commented on ${unescapeLink(rec)}: `);
+  t = t.replace(MENTION, (_m, who, rec) => `${who ?? "Someone"} mentioned you in a comment on ${unescapeLink(rec)}: `);
+  t = t.replace(COMMENT, (_m, who, rec) => `${who ?? "Someone"} commented on ${unescapeLink(rec)}: `);
+  t = t.replace(REPLY, (_m, who, rec) => `${who ?? "Someone"} replied to a comment on ${unescapeLink(rec)}: `);
+  // The "Reply / View comment" buttons are links: kept (in English) for the popup, dropped for a one-line title.
+  t = keepLinks ? t.replace(/\[回复\]\(/g, "[Reply](").replace(/\[查看评论\]\(/g, "[View comment](") : t.replace(ACTIONS_LINE, "");
   t = t.replace(/@([^()\n]+?)\(ou_[A-Za-z0-9]+\)/g, "$1");
   return keepLinks ? t : t.replace(/\[((?:\\.|[^\]])+)\]\([^)]*\)/g, (_m, text) => unescapeLink(text));
 }
@@ -49,7 +59,7 @@ export function parseMessage(m) {
   if (/^\s*<card[\s>]/.test(content)) {
     const title = /^\s*<card[^>]*?\btitle="([^"]*)"/.exec(content)?.[1];
     const md = tidy(cardMd(content, true));
-    return md || title ? { card: { ...(title ? { title: decode(title) } : {}), md } } : {};
+    return md || title ? { card: { ...(title ? { title: cardTitle(decode(title)) } : {}), md } } : {};
   }
   const images = [...content.matchAll(IMG)].map((x) => x[1] ?? x[2]);
   const marker = MARKER.exec(content);

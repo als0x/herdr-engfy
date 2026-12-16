@@ -82,6 +82,19 @@ messages arrive. A thread shows its replies first, with a spinner row ("Memuat p
 starting message is there. A message you just sent shows a spinner and "mengirim…" until Lark confirms it. The
 animation runs natively (`frames` and `loop` of the UI kit), so it costs no render per frame.
 
+## Lark Base cards, and Markdown in titles
+
+Lark's Base cards are written in Chinese. The mod shows their three kinds in English, in the list and in the popup:
+a mention (`评论提及`, "… mentioned you in a comment on …"), a new comment (`新增评论`, "… commented on …") and a new
+reply (`新增回复`, "… replied to a comment on …"; Lark sometimes has no name for the author, then it says "Someone"). The
+card titles become "Comment mention", "New comment" and "New reply", and the two buttons at the bottom become
+"Reply" and "View comment" (links in the popup, left out of the one-line title). Any other Chinese text in a card is
+shown as it is.
+
+A title in the list, the popup header and a toast shows Markdown as plain words: `**bold**`, `_italic_`, `~~strike~~`,
+backticks, headings, quote marks and backslash escapes are dropped, a link shows its words and a picture shows
+"[gambar]". What is inside code is kept, and arithmetic, `snake_case` and file globs such as `*.json` are left alone.
+
 ## Size, and enlarging a picture
 
 The popup is 55% of the window wide and 82% (with a reply box) or 60% high. Clicking a picture that has been shown opens

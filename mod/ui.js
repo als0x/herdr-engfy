@@ -1,7 +1,7 @@
 // Rendering only. Everything here draws from a plain `ctx` built by main.js; no state lives in this file.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, TextView } from "gpui-base";
-import { cleanText, linkHtml } from "./text.js";
+import { cleanText, cleanTitle, linkHtml } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
 
 const CHIPS = [
@@ -41,7 +41,7 @@ function row(t, it, ctx) {
   const meta = [cleanText(it.meta, 60), it.count > 1 ? it.count + " pesan" : null].filter(Boolean).join(" · ");
   const person = splitWho(it); // a Lark sender: bold, in the colour of their avatar, in the header line
   const author = splitAuthor(it); // a GitLab author, at the end of the meta line
-  const body = cleanText(person ? person.text : it.title, person ? 110 : 90);
+  const body = cleanTitle(person ? person.text : it.title, person ? 110 : 90);
   const textColor = it.read ? t.muted : t.foreground;
   return h_flex().id("row-" + it.id).gap(10).px(12).py(10).border_b(1).border_color(t.border).cursor_pointer()
     .hover((s) => s.bg(t.hover))
@@ -269,7 +269,7 @@ export function previewView(ctx) {
       .child(div().font_semibold().text_color(t.accent).child(it.source === "gitlab" ? "GitLab" : "Lark"))
       .child(div().flex_1().truncate().text_color(t.muted).child(kindLabel(it.kind)))
       .child(div().flex_none().text_color(t.muted).child(clock(it.time) + " · " + ago(it.time, ctx.now))))
-    .child(div().text_size(15).font_semibold().text_color(t.foreground).child(cleanText(it.title, 300)))
+    .child(div().text_size(15).font_semibold().text_color(t.foreground).child(cleanTitle(it.title, 300)))
     .when(Boolean(it.meta), (el) => el.child(div().text_size(12).text_color(t.muted).child(cleanText(it.meta, 120))))
     .child(
       v_flex().id("preview-body").flex_1().min_h(0).overflow_y_scrollbar().when(Boolean(ctx.scroll), (el) => el.track_scroll(ctx.scroll)).rounded(8).bg(t.raised).p(12).gap(10)
