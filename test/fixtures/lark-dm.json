@@ -1,0 +1,15 @@
+{
+  "_comment": "Synthetic. Shape taken from a real `lark-cli im +messages-search --chat-type p2p --as user --format json` run on 2026-12-16: data.messages[] with chat_id, chat_partner.open_id, chat_type, content (already plain text, cards too), create_time as local 'YYYY-MM-DD HH:MM' (minute resolution, results NOT sorted by time), message_id, msg_type, sender{id,id_type,name,sender_type}. Names and ids here are made up.",
+  "ok": true,
+  "identity": "user",
+  "data": {
+    "has_more": false,
+    "total": 5,
+    "messages": [
+      {"chat_id": "oc_dimas", "chat_partner": {"open_id": "ou_dimas"}, "chat_type": "p2p", "content": "bisa cek staging dulu?", "create_time": "2026-12-16 10:12", "deleted": false, "message_id": "om_1", "msg_type": "text", "sender": {"id": "ou_dimas", "id_type": "open_id", "name": "Dimas", "sender_type": "user"}},
+      {"chat_id": "oc_dimas", "chat_partner": {"open_id": "ou_dimas"}, "chat_type": "p2p", "content": "udah gue push\nsilakan dicek", "create_time": "2026-12-16 10:17", "deleted": false, "message_id": "om_2", "msg_type": "text", "sender": {"id": "ou_dimas", "id_type": "open_id", "name": "Dimas", "sender_type": "user"}},
+      {"chat_id": "oc_dimas", "chat_partner": {"open_id": "ou_dimas"}, "chat_type": "p2p", "content": "oke gue cek", "create_time": "2026-12-16 10:13", "deleted": false, "message_id": "om_3", "msg_type": "text", "sender": {"id": "ou_me", "id_type": "open_id", "name": "Me", "sender_type": "user"}},
+      {"chat_id": "oc_approval_bot", "chat_partner": {"open_id": "ou_bot"}, "chat_type": "p2p", "content": "Cuti tahunan menunggu persetujuan lo", "create_time": "2026-12-16 10:52", "deleted": false, "message_id": "om_4", "msg_type": "interactive", "sender": {"id": "cli_bot", "id_type": "app_id", "name": "Approval", "sender_type": "app"}}
+    ]
+  }
+}

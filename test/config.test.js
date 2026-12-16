@@ -1,0 +1,117 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { DEFAULTS, parseConfig } from "../mod/config.js";
+
+const parse = (obj) => parseConfig(JSON.stringify(obj));
+
+test("defaults match the spec", () => {
+  assert.equal(DEFAULTS.interval_seconds, 45);
+  assert.equal(DEFAULTS.filters.lark_group_only_mention, false);
+  assert.deepEqual(DEFAULTS.filters.lark_groups, ["*"]);
+});
+
+test("missing file gives defaults and a 'tidak ada' warning", () => {
+  const { config, warnings } = parseConfig(null);
+  assert.deepEqual(config, DEFAULTS);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /tidak ada/);
+});
+
+test("interval below the minimum is clamped to 5", () => {
+  assert.equal(parse({ interval_seconds: 2 }).config.interval_seconds, 5);
+});
+
+test("interval of wrong type or sign falls back to 45 with one warning", () => {
+  for (const bad of ["45", -3, null]) {
+    const { config, warnings } = parse({ interval_seconds: bad });
+    assert.equal(config.interval_seconds, 45, String(bad));
+    assert.equal(warnings.length, 1, String(bad));
+  }
+});
+
+test("a valid interval is kept without warnings", () => {
+  const { config, warnings } = parse({ interval_seconds: 60 });
+  assert.equal(config.interval_seconds, 60);
+  assert.deepEqual(warnings, []);
+});
+
+test("text that is not JSON gives defaults and a config warning", () => {
+  const { config, warnings } = parseConfig("{nope");
+  assert.deepEqual(config, DEFAULTS);
+  assert.match(warnings[0], /config/);
+});
+
+test("valid JSON that is not an object gives defaults and a warning", () => {
+  for (const text of ["null", "[]", "45", '"x"']) {
+    const { config, warnings } = parseConfig(text);
+    assert.deepEqual(config, DEFAULTS, text);
+    assert.equal(warnings.length, 1, text);
+  }
+});
+
+test("sources as an array and filters as null fall back to defaults with warnings", () => {
+  const a = parse({ sources: [] });
+  assert.deepEqual(a.config.sources, DEFAULTS.sources);
+  assert.equal(a.warnings.length, 1);
+  const b = parse({ filters: null });
+  assert.deepEqual(b.config.filters, DEFAULTS.filters);
+  assert.equal(b.warnings.length, 1);
+});
+
+test("an invalid level falls back to that key's default with a warning", () => {
+  const { config, warnings } = parse({ sources: { gitlab: { mentioned: "loud" } } });
+  assert.equal(config.sources.gitlab.mentioned, DEFAULTS.sources.gitlab.mentioned);
+  assert.equal(warnings.length, 1);
+});
+
+test("a valid level override and an unknown action name are kept", () => {
+  const { config, warnings } = parse({ sources: { gitlab: { build_failed: "off", directly_addressed: "notify" }, lark: { group: "list" } } });
+  assert.equal(config.sources.gitlab.build_failed, "off");
+  assert.equal(config.sources.gitlab.directly_addressed, "notify");
+  assert.equal(config.sources.lark.group, "list");
+  assert.deepEqual(warnings, []);
+});
+
+test("lark_groups that is not an array falls back to ['*'] with a warning", () => {
+  const { config, warnings } = parse({ filters: { lark_groups: "backend" } });
+  assert.deepEqual(config.filters.lark_groups, ["*"]);
+  assert.equal(warnings.length, 1);
+});
+
+test("filters keep valid lists and booleans", () => {
+  const { config, warnings } = parse({ filters: { lark_groups: ["backend"], gitlab_projects: ["billing-api"], lark_group_only_mention: true, lark_respect_mute: false } });
+  assert.deepEqual(config.filters, { gitlab_projects: ["billing-api"], lark_groups: ["backend"], lark_bases: [], lark_group_only_mention: true, lark_respect_mute: false });
+  assert.deepEqual(warnings, []);
+});
+
+test("gitlab.host must be a string", () => {
+  assert.equal(parse({ gitlab: { host: "git.example.com" } }).config.gitlab.host, "git.example.com");
+  const bad = parse({ gitlab: { host: 5 } });
+  assert.equal(bad.config.gitlab.host, DEFAULTS.gitlab.host);
+  assert.equal(bad.warnings.length, 1);
+});
+
+test("parseConfig never mutates DEFAULTS", () => {
+  const before = JSON.stringify(DEFAULTS);
+  parse({ filters: { lark_groups: ["x"] }, sources: { lark: { dm: "off" } } });
+  assert.equal(JSON.stringify(DEFAULTS), before);
+});
+
+test("lark base: default level notify and an empty lark_bases list", () => {
+  assert.equal(DEFAULTS.sources.lark.base, "notify");
+  assert.deepEqual(DEFAULTS.filters.lark_bases, []);
+});
+
+test("lark_bases must be a string array; a wrong type warns and keeps the default", () => {
+  const ok = parse({ filters: { lark_bases: ["https://x.larksuite.com/base/abc", "tok"] } });
+  assert.deepEqual(ok.config.filters.lark_bases, ["https://x.larksuite.com/base/abc", "tok"]);
+  const bad = parse({ filters: { lark_bases: "tok" } });
+  assert.deepEqual(bad.config.filters.lark_bases, []);
+  assert.ok(bad.warnings.some((w) => w.includes("lark_bases")));
+});
+
+test("an interval of exactly 5 seconds is accepted without a warning", () => {
+  const { config, warnings } = parse({ interval_seconds: 5 });
+  assert.equal(config.interval_seconds, 5);
+  assert.deepEqual(warnings, []);
+});

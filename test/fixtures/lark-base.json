@@ -1,0 +1,15 @@
+{
+  "_comment": "Synthetic. Shape from real runs on 2026-12-16: a Base's automation messages arrive as p2p DMs from an app sender whose name equals the Base's name (`lark-cli base +base-get` -> data.base.name). content is a card: '<card title=\"评论提及\">' then text with markdown links; the first link is an applink wrapper whose url= parameter holds the record URL.",
+  "baseGet": {"ok": true, "data": {"base": {"base_token": "BASETOKEN123", "name": "Board Backend Team"}}},
+  "messages": [
+    {"chat_id": "oc_basebot", "chat_partner": {"open_id": "ou_bot"}, "chat_type": "p2p", "msg_type": "interactive", "create_time": "2026-12-16 09:00", "deleted": false, "message_id": "om_b1", "message_app_link": "https://applink.larksuite.com/client/chat/open?openChatId=oc_basebot",
+     "sender": {"id": "cli_base", "id_type": "app_id", "name": "Board Backend Team", "sender_type": "app"},
+     "content": "<card title=\"评论提及\">\n@Rina Sari(ou_abc123) 在记录 [Move invoice setting...](https://applink.feishu.cn/client/web_url/open?mode=sidebar-semi&min_width=350&width=450&url=https%3A%2F%2Fexample.larksuite.com%2Frecord%2FREC111%3Fccm_open_type%3Ddiscussion_mention) 的评论中提及了你：\nFeedback : cek lagi ya"},
+    {"chat_id": "oc_basebot", "chat_partner": {"open_id": "ou_bot"}, "chat_type": "p2p", "msg_type": "interactive", "create_time": "2026-12-16 09:30", "deleted": false, "message_id": "om_b2", "message_app_link": "https://applink.larksuite.com/client/chat/open?openChatId=oc_basebot",
+     "sender": {"id": "cli_base", "id_type": "app_id", "name": "Board Backend Team", "sender_type": "app"},
+     "content": "<card title=\"新增评论\">\n@Eka Putra(ou_def456) 在记录 [Migration Member Attributes](https://applink.feishu.cn/client/web_url/open?mode=sidebar-semi&url=https%3A%2F%2Fexample.larksuite.com%2Frecord%2FREC222%3Fccm_open_type%3Dadd_discussion) 中新增了一条评论：Sudah ter-cover"},
+    {"chat_id": "oc_other_bot", "chat_partner": {"open_id": "ou_bot2"}, "chat_type": "p2p", "msg_type": "interactive", "create_time": "2026-12-16 09:10", "deleted": false, "message_id": "om_o1", "message_app_link": "https://applink.larksuite.com/client/chat/open?openChatId=oc_other_bot",
+     "sender": {"id": "cli_tasks", "id_type": "app_id", "name": "Tasks Assistant", "sender_type": "app"},
+     "content": "Task due today"}
+  ]
+}

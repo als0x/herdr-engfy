@@ -1,0 +1,94 @@
+# The popup, speed and replies
+
+Clicking an item opens a popup (a dialog over the window; Esc, Close or a click outside closes it, except while a reply
+box is shown: then only Esc and the buttons close it) and marks the item read.
+It shows the full text, read live when the popup opens: the whole discussion for GitLab and up to 20 recent messages for
+Lark, oldest first, with your own messages shown as "Kamu". Buttons: *Open* (the link; for Lark Base the record),
+*Go to space* (GitLab, when a space folder matches the project), *Done*, *Snooze 1h*, *Close*.
+
+## What is stored, and what is not
+
+herdr's `shared.json` is readable by every installed mod and is world-readable on disk, so message bodies are not kept
+there. The inbox state holds only the list: a title (at most 120 characters, a cut of the latest message), the meta
+line, the link, ids and counts. For GitLab it also holds a reference to the discussion (project, MR or issue number, and the id of the comment that
+made the todo, if any).
+Everything else lives in the popup's memory and goes away when it closes. If the live load fails the popup shows the
+error and nothing else, because there is no stored copy to fall back to. State saved by an older version is cleaned of
+`lines` and `detail` when it is loaded.
+
+## What the popup shows
+
+- **GitLab:** the whole discussion, laid out like a Lark thread: the MR or issue itself on top (its author and
+  description), a "N komentar" rule, then its comments oldest first, indented behind a rail; a reply inside a comment
+  (GitLab discussions) sits one level further in under the comment it answers. System notes ("added 1
+  commit", label changes) are left out and so are empty comments (those that are only an HTML comment). The comment
+  that made the todo has a yellow ring and the list opens scrolled to it; for a todo with no comment (assigned, review
+  requested, pipeline failed) the MR or issue itself has the ring. Two `glab api` calls run side by side: the MR or issue
+  (`projects/:id/<merge_requests|issues>/:iid`) and all its discussions (`…/discussions`, every page). About 20
+  entries are shown: the MR or issue and the newest discussions that fit in 19 comments (replies included, a
+  discussion is never cut in half), plus the trigger's discussion when it is older. Each text is rendered as markdown (headings, bold/italic,
+  code, lists, quotes, links; raw HTML tags show as literal text and images are not drawn), at most 3000 characters.
+  Links open in the browser (http/https only). Text is selectable. If the MR or issue cannot be read the comments still
+  show; if the comments cannot be read the popup shows the error.
+- **Lark, a message in a thread:** only that thread, like Slack: the message the thread started from on top, a
+  "N balasan" rule, then the replies indented behind a rail, newest 30 replies read, at most 20 shown. Everything is
+  left-aligned, yours included ("Kamu"). The message that made the item has a yellow ring and the list opens scrolled to
+  it. The thread is the one the item's stored link points at (`lark-cli im +threads-messages-list`, which lists only the
+  replies). The starting message comes from `root_id`, which only the raw API gives (`lark-cli api GET
+  /open-apis/im/v1/messages/<id>`, then `+messages-mget`); if that lookup fails the replies still show. The poller
+  stores only the id of the newest message (without it, the newest message from someone else is marked).
+- **Lark, anything else** (a group message outside a thread, a DM, a Base): the last 20 messages of the chat as bubbles,
+  others on the left with an initial avatar, yours on the right; the message that made the item has the ring.
+  A group message outside a thread says "Bukan thread" under the list.
+- **Lark, in both:** text keeps its line breaks, up to 4000 characters per message. Bot cards show as a card: a coloured
+  edge, the card's title and its body rendered as markdown (lark-cli exposes a card only as markdown, so buttons and
+  columns are not there).
+- **Pictures** (also those inside a rich-text post) show as a "Gambar" box with a *Tampilkan* button. Only that click
+  downloads the picture (`lark-cli im +messages-resources-download`) into `~/.config/herdr-app/inbox/img/` (mode 700,
+  the UI only draws files under the app folder). The file gets the extension its content has (`.jpg` for a JPEG). The folder is emptied when the popup closes and when the mod starts.
+  While the popup is open the file is on disk. Videos, audio and files are only named; use *Open*.
+
+## Speed
+
+herdr-app started from the Dock has no `node` on its PATH, so commands run through `/bin/zsh -lic`, which costs about
+1.2 s per call just to start the shell. `lark-cli` is a node script, so the mod finds `node` and `lark-cli` once through
+the shell and then runs `node <lark-cli> …` directly (`withDirectLark` in `mod/shell.js`); if that ever fails it falls
+back to the shell. `glab` still goes through the shell (it needs the token from the shell environment).
+
+A thread takes three calls: the replies (`+threads-messages-list`), the id of the message it started from (raw API,
+`root_id`) and that message (`+messages-mget --no-reactions`). The first two start together and the third as soon as the
+id is known, and the popup shows the replies after the first one ("Memuat pesan awal thread…" on top until the
+starting message arrives). About 0.45 s to the first screen and 1.1 s to the full thread in a bare environment. Each
+popup writes how long its steps took (names and milliseconds only) to `inbox.trace` in `shared.json`.
+
+## Size, and enlarging a picture
+
+The popup is 55% of the window wide and 82% (with a reply box) or 60% high. Clicking a picture that has been shown opens
+it in a second dialog (70% × 85% of the window) over the popup; click it, press Close or Esc to dismiss. The file stays
+until the popup itself closes.
+
+## Replying (the only thing that writes)
+
+Groups and DMs whose messages could be loaded, and Lark Base items with a record link, get a box under
+the conversation. It appears once the history is loaded: only then is the message being replied to known. Press Enter or click the enter icon to send; there is
+no confirmation, and what is sent cannot be quietly taken back. Text only. The box says what it replies to ("Membalas
+Rina: …"): that target is fixed when the popup opens, so a newer message arriving while you type does not steal the
+reply. A retry of the same draft carries an idempotency key, so a timeout cannot post it twice (a Base comment has no
+such key: check the record before retrying after an error).
+
+| Item | What is sent | Command |
+|---|---|---|
+| DM, group | a reply to the latest message that is not yours | `lark-cli im +messages-reply --message-id … --msg-type text --content '{"text":…}'` |
+| Group in a thread | same, with the *Balas di thread* box ticked | adds `--reply-in-thread` |
+| Lark Base | a comment on the record the card is about | `lark-cli drive +add-comment --type bitable --block-id <table>!<record>!<view>` |
+
+For a Base comment the table and record come from the card's record link (`lark-cli base +url-resolve`) and the view is
+the table's first view (`lark-cli base +view-list`). There is no "also send to the group": `lark-cli` has no such option.
+A failure keeps your text in the box and shows the error under it. Your sent message appears in the popup at once.
+
+## Palette commands
+
+`Inbox: open next unread` (opens its preview), `Inbox: mark all read`, `Inbox: snooze 1h` (first unread item) and `Inbox: sync now`.
+They need a shown copy of the mod, which the sidebar block provides.
+
+Back to the [README](../README.md).

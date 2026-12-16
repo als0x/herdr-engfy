@@ -1,0 +1,166 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { DEFAULTS, parseConfig } from "../mod/config.js";
+import { resolveGroups, parseGroupMessages, fetchGroups, larkGroupSource, larkDmSource } from "../mod/lark.js";
+
+const fx = JSON.parse(readFileSync(new URL("./fixtures/lark-groups.json", import.meta.url), "utf8"));
+const SELF = "ou_me";
+const cfg = (obj) => parseConfig(JSON.stringify(obj)).config;
+const names = new Map(fx.chats.data.chats.map((c) => [c.chat_id, c.name]));
+const many = (n, extra = {}) => Array.from({ length: n }, (_, i) => ({ chat_id: "oc_" + i, name: extra[i] ?? "group" + i }));
+
+test("resolveGroups: a named group at position 25 still makes the 20 fetched", () => {
+  const chats = many(25, { 24: "backend" });
+  const r = resolveGroups(chats, cfg({ filters: { lark_groups: ["backend"] } }));
+  assert.equal(r.fetchIds.length, 20);
+  assert.ok(r.fetchIds.includes("oc_24"));
+  assert.equal(r.fetchIds[0], "oc_24");
+  assert.ok(r.warnings.some((w) => /20/.test(w)));
+});
+
+test("resolveGroups: '*' notifies for every group but still fetches only 20", () => {
+  const r = resolveGroups(many(25), cfg({ filters: { lark_groups: ["*"] } }));
+  assert.equal(r.fetchIds.length, 20);
+  assert.equal(r.notifyIds.length, 25);
+});
+
+test("resolveGroups: only the named group is in notifyIds", () => {
+  const r = resolveGroups(many(3, { 1: "backend" }), cfg({ filters: { lark_groups: ["backend"] } }));
+  assert.deepEqual(r.notifyIds, ["oc_1"]);
+  assert.equal(r.fetchIds.length, 3);
+});
+
+test("resolveGroups: an unknown name warns and does not throw; names match case-insensitively", () => {
+  const r = resolveGroups(many(2, { 0: "Backend" }), cfg({ filters: { lark_groups: ["backend", "ghost"] } }));
+  assert.deepEqual(r.notifyIds, ["oc_0"]);
+  assert.ok(r.warnings.some((w) => w.includes("ghost")));
+});
+
+test("resolveGroups: two groups with the same name are both used", () => {
+  const r = resolveGroups([{ chat_id: "a", name: "backend" }, { chat_id: "b", name: "backend" }], cfg({ filters: { lark_groups: ["backend"] } }));
+  assert.deepEqual(r.notifyIds.sort(), ["a", "b"]);
+});
+
+test("parseGroupMessages: one item per group, own messages dropped, level by group name", () => {
+  const items = parseGroupMessages(fx.messages.data.messages, names, cfg({ filters: { lark_groups: ["backend"] } }), SELF);
+  const backend = items.find((i) => i.id === "lk:grp:oc_backend");
+  const random = items.find((i) => i.id === "lk:grp:oc_random");
+  assert.equal(backend.count, 2);
+  assert.deepEqual(backend.msgIds.sort(), ["om_g1", "om_g2"]);
+  assert.equal(backend.level, "notify");
+  assert.equal(random.level, "list");
+  assert.equal(backend.kind, "group");
+  assert.equal(backend.title, "Dimas: @Me tolong cek PR");
+  assert.equal(backend.meta, "Backend · Lark");
+});
+
+test("parseGroupMessages: only_mention filters before merging", () => {
+  const items = parseGroupMessages(fx.messages.data.messages, names, cfg({ filters: { lark_group_only_mention: true } }), SELF);
+  assert.equal(items.length, 1);
+  assert.equal(items[0].count, 1);
+  assert.deepEqual(items[0].msgIds, ["om_g2"]);
+});
+
+test("parseGroupMessages: a message without a mentions field is not a mention", () => {
+  const msg = { ...fx.messages.data.messages[0] };
+  assert.deepEqual(parseGroupMessages([msg], names, cfg({ filters: { lark_group_only_mention: true } }), SELF), []);
+});
+
+const router = (calls) => async (_c, args) => {
+  calls.push(args);
+  if (args[1] === "+chat-list") return { code: 0, stdout: JSON.stringify(fx.chats), stderr: "" };
+  return { code: 0, stdout: JSON.stringify(fx.messages), stderr: "" };
+};
+
+test("fetchGroups: lists chats with --exclude-muted, then searches by chat ids", async () => {
+  const calls = [];
+  const r = await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF);
+  assert.equal(r.error, undefined);
+  assert.equal(r.items.length, 2);
+  assert.ok(calls[0].includes("--exclude-muted"));
+  assert.ok(calls[0].includes("--page-all"));
+  assert.equal(calls[0][calls[0].indexOf("--sort") + 1], "active_time");
+  assert.equal(calls[1][calls[1].indexOf("--chat-id") + 1], "oc_backend,oc_random");
+  assert.ok(!calls[1].includes("--is-at-me"));
+  assert.match(calls[1][calls[1].indexOf("--start") + 1], /^\d{4}-\d\d-\d\dT/);
+});
+
+test("fetchGroups: --exclude-muted only when lark_respect_mute, --is-at-me only when only_mention", async () => {
+  const calls = [];
+  await fetchGroups(router(calls), cfg({ filters: { lark_respect_mute: false, lark_group_only_mention: true } }), Date.now(), SELF);
+  assert.ok(!calls[0].includes("--exclude-muted"));
+  assert.ok(calls[1].includes("--is-at-me"));
+});
+
+test("fetchGroups: the chat list is cached for 10 minutes in the given cache object", async () => {
+  const calls = [];
+  const cache = {};
+  await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF, cache);
+  await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF, cache);
+  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 1);
+  assert.equal(calls.filter((a) => a[1] === "+messages-search").length, 2);
+  cache.at -= 11 * 60_000;
+  await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF, cache);
+  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 2);
+});
+
+test("fetchGroups: warnings are returned and a failing chat-list is an error", async () => {
+  const r = await fetchGroups(router([]), cfg({ filters: { lark_groups: ["ghost"] } }), Date.now(), SELF);
+  assert.ok(r.warnings.some((w) => w.includes("ghost")));
+  const bad = await fetchGroups(async () => ({ code: 1, stdout: "", stderr: "no scope" }), DEFAULTS, Date.now(), SELF);
+  assert.deepEqual(bad.items, []);
+  assert.match(bad.error, /no scope/);
+});
+
+test("fetchGroups: a failing search is an error, and no groups means no search", async () => {
+  const exec = async (_c, args) => args[1] === "+chat-list" ? { code: 0, stdout: JSON.stringify(fx.chats), stderr: "" } : { code: 1, stdout: "", stderr: "rate limited" };
+  assert.match((await fetchGroups(exec, DEFAULTS, Date.now(), SELF)).error, /rate limited/);
+  const calls = [];
+  const empty = await fetchGroups(async (_c, a) => { calls.push(a); return { code: 0, stdout: JSON.stringify({ ok: true, data: { chats: [] } }), stderr: "" }; }, DEFAULTS, Date.now(), SELF);
+  assert.deepEqual(empty.items, []);
+  assert.equal(calls.length, 1);
+});
+
+test("larkGroupSource: delta source, enabled unless group is off, error when self id fails", async () => {
+  const src = larkGroupSource(router([]), async () => SELF);
+  assert.equal(src.key, "lark-group");
+  assert.equal(src.mode, "delta");
+  assert.equal(src.enabled(DEFAULTS), true);
+  assert.equal(src.enabled(cfg({ sources: { lark: { group: "off" } } })), false);
+  assert.equal((await src.fetch(Date.now(), DEFAULTS)).items.length, 2);
+  const broken = larkGroupSource(router([]), async () => { throw new Error("no login"); });
+  assert.match((await broken.fetch(Date.now(), DEFAULTS)).error, /no login/);
+});
+
+test("source fingerprints: group changes with group level, names, mention and mute flags; dm with dm level", () => {
+  const g = larkGroupSource(router([]), async () => SELF);
+  const base = g.fingerprint(DEFAULTS);
+  for (const change of [{ sources: { lark: { group: "list" } } }, { filters: { lark_groups: ["a"] } }, { filters: { lark_group_only_mention: true } }, { filters: { lark_respect_mute: false } }]) {
+    assert.notEqual(g.fingerprint(cfg(change)), base);
+  }
+  assert.equal(g.fingerprint(cfg({ interval_seconds: 90 })), base);
+  const d = larkDmSource(router([]), async () => SELF);
+  assert.notEqual(d.fingerprint(cfg({ sources: { lark: { dm: "list" } } })), d.fingerprint(DEFAULTS));
+  assert.equal(d.fingerprint(cfg({ filters: { lark_groups: ["a"] } })), d.fingerprint(DEFAULTS));
+});
+
+
+test("polled group items carry no message text beyond the title", () => {
+  for (const it of parseGroupMessages(fx.messages.data.messages, names, DEFAULTS, SELF)) assert.equal(it.lines, undefined);
+});
+
+test("a bot card in a group reads as plain text in the title, not as <card> markup with open ids", () => {
+  const card = { ...fx.messages.data.messages[0], msg_type: "interactive", content: '<card title="Halo">\n@Nadia Sari(ou_0123456789abcdef0123456789abcdef) Hai Nadia [lihat](https://x.example/1)\n</card>', create_time: "2099-01-01 00:00" };
+  const items = parseGroupMessages([...fx.messages.data.messages, card], names, DEFAULTS, SELF);
+  const title = items.find((i) => i.msgIds.includes(card.message_id)).title;
+  assert.doesNotMatch(title, /<card|ou_/);
+  assert.match(title, /Nadia Sari Hai Nadia lihat/);
+});
+
+test("a group item records which message is the newest (an id only)", () => {
+  const base = { chat_id: "oc_b", msg_type: "text", content: "x", sender: { id: "ou_x", name: "Rina" } };
+  const items = parseGroupMessages([{ ...base, message_id: "om_old", create_time: "2099-01-01 09:00" }, { ...base, message_id: "om_new", create_time: "2099-01-01 10:00" }], new Map([["oc_b", "backend"]]), DEFAULTS, SELF);
+  assert.equal(items[0].latest, "om_new");
+  assert.equal(items[0].thread, undefined);
+});

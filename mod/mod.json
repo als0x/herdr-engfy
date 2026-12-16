@@ -1,0 +1,10 @@
+{
+  "place": "none",
+  "title": "Inbox",
+  "palette": [
+    { "title": "Inbox: open next unread", "command": "inbox.next" },
+    { "title": "Inbox: mark all read", "command": "inbox.markAll" },
+    { "title": "Inbox: snooze 1h", "command": "inbox.snooze" },
+    { "title": "Inbox: sync now", "command": "inbox.sync" }
+  ]
+}

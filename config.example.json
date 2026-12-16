@@ -1,0 +1,9 @@
+{
+  "interval_seconds": 45,
+  "gitlab": { "host": "gitlab.example.com" },
+  "sources": {
+    "gitlab": { "review_requested": "notify", "build_failed": "notify", "approval_required": "notify", "mentioned": "list", "assigned": "list" },
+    "lark": { "dm": "notify", "approval": "notify", "group": "notify", "base": "notify" }
+  },
+  "filters": { "gitlab_projects": [], "lark_groups": ["*"], "lark_bases": [], "lark_group_only_mention": false, "lark_respect_mute": true }
+}

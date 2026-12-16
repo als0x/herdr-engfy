@@ -1,0 +1,64 @@
+// Pictures from Lark chats, downloaded only when the user asks and removed when the popup closes.
+// The folder is private (mode 700) and lives under the app folder, because the UI only draws files from there.
+
+export const IMG_DIR = "inbox/img";
+
+const MESSAGE = /^om_[A-Za-z0-9]+$/;
+const KEY = /^img_[A-Za-z0-9_-]+$/;
+
+/**
+ * @param {(cmd: string, args: string[], opts?: {cwd?: string}) => Promise<{code: number, stdout: string, stderr: string}>} exec
+ * @returns {Promise<{path: string} | {error: string}>} `path` is relative to the app folder, as image() wants it
+ */
+export async function downloadImage(exec, appHome, messageId, key) {
+  if (!MESSAGE.test(String(messageId)) || !KEY.test(String(key))) return { error: "rujukan gambar tidak valid" };
+  const name = key + ".png";
+  const dir = appHome + "/" + IMG_DIR;
+  let r;
+  try {
+    // lark-cli writes --output relative to its working directory and only inside it, hence the cwd.
+    const made = await exec("/bin/mkdir", ["-m", "700", "-p", "--", dir]);
+    if (made.code !== 0) return { error: (made.stderr || "").trim() || "folder gambar tidak bisa dibuat" };
+    r = await exec("lark-cli", ["im", "+messages-resources-download", "--message-id", messageId, "--file-key", key, "--type", "image", "--output", name, "--as", "user", "--format", "json"], { cwd: dir });
+  } catch (e) {
+    return { error: "lark-cli gagal dijalankan: " + (e?.message ?? e) };
+  }
+  let json = null;
+  try {
+    json = JSON.parse(r.stdout);
+  } catch (_) {
+    // reported below
+  }
+  if (json?.ok === false) return { error: String(json.error?.message ?? "gagal mengunduh") };
+  if (r.code !== 0) return { error: (r.stderr || "").trim() || "lark-cli keluar dengan kode " + r.code };
+  if (!json?.data?.saved_path) return { error: "hasil unduhan tidak terbaca" };
+  return { path: IMG_DIR + "/" + (await fixExtension(exec, dir, name)) };
+}
+
+const EXT = { "image/jpeg": "jpg", "image/gif": "gif", "image/webp": "webp" };
+
+/** The picture is saved as .png whatever it is; rename it to what its content says, so the UI is not misled. */
+async function fixExtension(exec, dir, name) {
+  try {
+    const mime = ((await exec("/usr/bin/file", ["--mime-type", "-b", dir + "/" + name])).stdout || "").trim();
+    const ext = EXT[mime];
+    if (!ext) return name;
+    const renamed = name.replace(/\.png$/, "." + ext);
+    const moved = await exec("/bin/mv", ["--", dir + "/" + name, dir + "/" + renamed]);
+    return moved.code === 0 ? renamed : name;
+  } catch (_) {
+    return name;
+  }
+}
+
+/** Delete every downloaded picture. Never throws: a missing folder or a file in use is fine. */
+export async function sweepImages(fs, appHome) {
+  const dir = appHome + "/" + IMG_DIR;
+  let names = [];
+  try {
+    names = await fs.readdir(dir);
+  } catch (_) {
+    return;
+  }
+  for (const n of names) await fs.unlink(dir + "/" + n).catch(() => {});
+}

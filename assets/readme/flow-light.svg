@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 130" role="img">
+  <title>How herdr-engfy works</title>
+  <desc>Five steps from left to right: glab and lark-cli return todos and chats, the poller runs every 5 to 45 seconds, the inbox list keeps only ids and titles, a click opens a popup, and the popup reads the conversation live without keeping it.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L10 5L0 10z" fill="#59636e"/>
+    </marker>
+  </defs>
+  <g font-family="ui-sans-serif, -apple-system, 'Segoe UI', Helvetica, Arial, sans-serif" text-anchor="middle">
+    <rect x="6" y="25" width="132" height="80" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+    <text x="72" y="60" font-size="15" font-weight="600" fill="#1f2328">glab, lark-cli</text>
+    <text x="72" y="84" font-size="14" fill="#59636e">todos, chats</text>
+    <rect x="160" y="25" width="132" height="80" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+    <text x="226" y="60" font-size="15" font-weight="600" fill="#1f2328">Poller</text>
+    <text x="226" y="84" font-size="14" fill="#59636e">every 5–45 s</text>
+    <rect x="314" y="25" width="132" height="80" rx="10" fill="#2f6feb"/>
+    <text x="380" y="60" font-size="15" font-weight="600" fill="#ffffff">Inbox list</text>
+    <text x="380" y="84" font-size="14" fill="#ffffff" fill-opacity="0.9">ids and titles</text>
+    <rect x="468" y="25" width="132" height="80" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+    <text x="534" y="60" font-size="15" font-weight="600" fill="#1f2328">Click</text>
+    <text x="534" y="84" font-size="14" fill="#59636e">opens a popup</text>
+    <rect x="622" y="25" width="132" height="80" rx="10" fill="#f6f8fa" stroke="#d1d9e0" stroke-width="1.5"/>
+    <text x="688" y="60" font-size="15" font-weight="600" fill="#1f2328">Live fetch</text>
+    <text x="688" y="84" font-size="14" fill="#59636e">read, not kept</text>
+  </g>
+  <g stroke="#59636e" stroke-width="1.5" marker-end="url(#arrow)">
+    <path d="M141 65H162"/>
+    <path d="M295 65H316"/>
+    <path d="M449 65H470"/>
+    <path d="M603 65H624"/>
+  </g>
+</svg>
