@@ -18,6 +18,7 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | Key | Meaning |
 | --- | --- |
 | `interval_seconds` | Poll interval. Default 45, minimum 5. Short intervals spawn `lark-cli` and `glab` every cycle: if a source errors it backs off, but 5 is aggressive. |
+| `item_menu` | Name of a mod to open from a message's menu icon in the popup. Empty (default) = no icon. See [Message menu](#message-menu). |
 | `gitlab.host` | Your GitLab host, passed to `glab --hostname`. Empty uses glab's default host. |
 | `sources.gitlab.<action>` | Level per GitLab todo `action_name`. Kinds not listed (e.g. `unmergeable`, `review_submitted`) are `list`. |
 | `sources.lark.dm / group / base / approval` | Level per Lark kind. |
@@ -54,6 +55,26 @@ over every group (`--is-at-me`) finds the mentions, so a quiet group is found as
   conversation and stay until you press *Done*.
 - **Snooze** hides an item for an hour; it comes back unread, without a toast.
 - Only one copy of the mod polls at a time (a heartbeat lock in shared state).
+
+## Message menu
+
+`item_menu` lets another mod act on one message of the popup. Set it to the folder name of a mod under
+`~/.config/herdr-app/mods/`: lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 64
+characters, and not `inbox` itself. The popup then shows a `⋯` icon at the top right of each message's bubble. Clicking it
+opens that mod as a popup at the pointer, with these props:
+
+| Prop | Value |
+| --- | --- |
+| `source` | `gitlab` or `lark` |
+| `kind` | the item's kind, e.g. `group`, `dm`, `mentioned` |
+| `item` | the item id |
+| `url` | the item's current link, which is the newest message's, not necessarily the clicked one; or `null` |
+| `message` | the clicked message: a Lark id (`om_…`) or a GitLab note id (digits); `null` for anything else, such as a merge request description or a message still being sent |
+| `who` | the sender's name, up to 60 characters; `"Kamu"` for your own messages, `""` when unknown |
+| `time` | the message time in ms since the epoch, or `null` |
+
+No message text, title, picture or file name is passed: the other mod reads what it needs itself, the same way this one
+does. Left empty, nothing about the popup changes. The mod you name is yours to write; this one does nothing else with it.
 
 ## Lark Base
 

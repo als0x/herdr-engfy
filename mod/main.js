@@ -18,6 +18,7 @@ import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark
 import { replyMode, replyLabel, defaultInThread, sendReply } from "./reply.js";
 import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
+import { itemMenuProps } from "./menu.js";
 import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
 import { inboxView, previewView, imageView } from "./ui.js";
@@ -143,6 +144,13 @@ export default class Inbox extends View {
     this.images = {};
     this.scroll = ScrollHandle.new(); // the conversation opens at its newest message
     this.scrollToEnd = 0;
+    // The mod a message's menu icon opens (config.json `item_menu`). Empty: no icon, nothing changes.
+    this.itemMenu = "";
+    cx.spawn(async (cx) => {
+      const text = await readTextFile(appHome() + "/inbox/config.json").catch(() => null);
+      this.itemMenu = parseConfig(text).config.item_menu;
+      cx.notify();
+    });
     if (!it) return;
     if (it.source === "gitlab") {
       if (!it.ref) return;
@@ -302,6 +310,7 @@ export default class Inbox extends View {
         submit: (cx) => this.submitReply(cx),
       } : null,
       actions: {
+        ...(this.itemMenu && it ? { itemMenu: (line) => openOverlay({ mod: this.itemMenu, props: itemMenuProps(it, line), kind: "popup" }) } : {}),
         close: dismiss,
         showImage: (messageId, key, cx) => this.showImage(messageId, key, cx),
         openImage: (path) => openOverlay({ mod: "inbox", props: { image: path }, kind: "dialog", width: 0.7, height: 0.85 }),

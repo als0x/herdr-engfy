@@ -189,6 +189,19 @@ function linesNote(it, thread) {
 }
 
 /**
+ * The icon that opens the mod named by `item_menu` for one message, at the top right of its bubble. Nothing when that is
+ * not set or the message is still sending. An element can be used once, so every message builds its own.
+ */
+function menuIcon(t, l, i, ctx, color) {
+  const open = ctx.actions.itemMenu;
+  if (!open || l.sending) return null;
+  return h_flex().id("mnu-" + i).absolute().top(4).right(4).size(22).items_center().justify_center().rounded(5).cursor_pointer()
+    .text_color(color).hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => { open(l); cx.notify(); })
+    .child(div().text_size(14).line_height("14px").child("\u22ef"));
+}
+
+/**
  * One message. In a chat: others on the left with an avatar, mine on the right in the accent colour. In a thread
  * (ctx.thread) everything is on the left: the first message on top, then a "N balasan" rule, then the replies indented
  * behind a rail. The message that made the item gets a ring.
@@ -202,6 +215,7 @@ function chatLine(t, l, i, ctx) {
   // show, so with a link it gets the plain bubble with an accent outline instead.
   const linked = l.text ? linkHtml(l.text) : null;
   const solid = mine && !linked;
+  const icon = menuIcon(t, l, i, ctx, solid ? t.accent_foreground : t.muted);
   const bubble = v_flex().gap(6).px(10).py(7).rounded(10)
     .bg(solid ? t.accent : t.surface)
     .text_color(solid ? t.accent_foreground : t.foreground)
@@ -213,7 +227,8 @@ function chatLine(t, l, i, ctx) {
         .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })))
     .when(Boolean(l.card), (el) => el.child(cardBlock(t, l, i, ctx.actions)))
     .children((l.images ?? []).map((key, n) => pictureBlock(t, l, key, n, ctx)))
-    .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · buka lewat Open")));
+    .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · buka lewat Open")))
+    .when(Boolean(icon), (el) => el.relative().pr(32).child(icon));
   const meta = h_flex().gap(6).text_size(11).text_color(t.muted)
     .child(l.who || "—").child(stamp(t, l))
     .when(Boolean(l.sending), (el) => el.child(sendingMark(t)))

@@ -115,3 +115,29 @@ test("an interval of exactly 5 seconds is accepted without a warning", () => {
   assert.equal(config.interval_seconds, 5);
   assert.deepEqual(warnings, []);
 });
+
+test("item_menu is off by default", () => {
+  assert.equal(DEFAULTS.item_menu, "");
+  assert.equal(parseConfig(null).config.item_menu, "");
+  assert.equal(parse({ interval_seconds: 60 }).config.item_menu, "");
+});
+
+test("item_menu takes the name of a mod, or an empty string for off", () => {
+  for (const ok of ["my-menu", "inbox_assign", "a", "menu2"]) {
+    const { config, warnings } = parse({ item_menu: ok });
+    assert.equal(config.item_menu, ok);
+    assert.deepEqual(warnings, []);
+  }
+  const off = parse({ item_menu: "" });
+  assert.equal(off.config.item_menu, "");
+  assert.deepEqual(off.warnings, []);
+});
+
+test("item_menu with anything but a mod name falls back to off with one warning", () => {
+  for (const bad of [5, null, true, "Has Space", "../x", "UPPER", " menu", "-lead", "x".repeat(65), "inbox"]) {
+    const { config, warnings } = parse({ item_menu: bad });
+    assert.equal(config.item_menu, "", String(bad));
+    assert.equal(warnings.length, 1, String(bad));
+    assert.match(warnings[0], /item_menu/);
+  }
+});

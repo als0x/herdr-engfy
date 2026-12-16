@@ -5,6 +5,7 @@ const MIN_INTERVAL = 5;
 
 export const DEFAULTS = {
   interval_seconds: 45,
+  item_menu: "", // the name of a mod to open from a message's menu icon in the popup; empty = no icon
   gitlab: { host: "" },
   sources: {
     gitlab: {
@@ -24,6 +25,8 @@ export const DEFAULTS = {
     lark_respect_mute: true,
   },
 };
+
+const MOD_NAME = /^[a-z0-9][a-z0-9_-]{0,63}$/;
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const isObject = (x) => x !== null && typeof x === "object" && !Array.isArray(x);
@@ -64,6 +67,13 @@ export function parseConfig(text) {
     } else {
       config.interval_seconds = v;
     }
+  }
+
+  if ("item_menu" in raw) {
+    const v = raw.item_menu;
+    // "inbox" is this mod itself: opened as a popup it would start a second poller.
+    if (v === "" || (typeof v === "string" && v !== "inbox" && MOD_NAME.test(v))) config.item_menu = v;
+    else warnings.push("item_menu harus nama mod lain (huruf kecil, angka, - atau _), bukan inbox, atau string kosong, pakai default");
   }
 
   if ("gitlab" in raw) {

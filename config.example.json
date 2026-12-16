@@ -1,5 +1,6 @@
 {
   "interval_seconds": 45,
+  "item_menu": "",
   "gitlab": { "host": "gitlab.example.com" },
   "sources": {
     "gitlab": { "review_requested": "notify", "build_failed": "notify", "approval_required": "notify", "mentioned": "list", "assigned": "list" },
