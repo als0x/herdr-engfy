@@ -82,6 +82,13 @@ messages arrive. A thread shows its replies first, with a spinner row ("Memuat p
 starting message is there. A message you just sent shows a spinner and "mengirim…" until Lark confirms it. The
 animation runs natively (`frames` and `loop` of the UI kit), so it costs no render per frame.
 
+## Code blocks
+
+A Lark message with a code block (```` ```PLAIN_TEXT … ``` ````) shows the code on its own darker patch in a monospace
+font, one row per line with its indentation, and the prose around it as before (links still clickable). The fence lines
+and the language label are not shown. A block that never closes takes the rest of the message. Inline `backticks` stay in
+the prose. In the one-line list and the toast the code is shown as its text, without the fences or the label.
+
 ## Lark Base cards, and Markdown in titles
 
 Lark's Base cards are written in Chinese. The mod shows their three kinds in English, in the list and in the popup:

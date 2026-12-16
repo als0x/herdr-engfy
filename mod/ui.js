@@ -1,7 +1,7 @@
 // Rendering only. Everything here draws from a plain `ctx` built by main.js; no state lives in this file.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, TextView } from "gpui-base";
-import { cleanText, cleanTitle, linkHtml } from "./text.js";
+import { cleanText, cleanTitle, linkHtml, splitFences } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
 
 const CHIPS = [
@@ -126,6 +126,22 @@ function loadingBlock(t, label) {
 }
 
 /** Text with its line breaks: one row per line, an empty line keeps its height. */
+/** A ``` code block: monospace, one row per line, on a darker patch so it stands out from the bubble. */
+const codeBlock = (t, text) => v_flex().px(8).py(6).rounded(6).bg(t.border).text_size(12).font_family("Menlo").text_color(t.foreground)
+  .children(text.split("\n").map((s) => div().min_h(16).child(s)));
+
+/** A message's text as blocks: prose (links clickable) and ``` code blocks, in the order they were written. */
+function textParts(t, text, i, ctx) {
+  return splitFences(text).map((seg, k) => {
+    if (seg.code) return codeBlock(t, seg.text);
+    const html = linkHtml(seg.text);
+    return html
+      ? TextView.html(`tx-${i}-${k}`, html).selectable(true).text_size(13).text_color(t.foreground)
+        .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })
+      : paragraphs(seg.text);
+  });
+}
+
 const paragraphs = (text) => v_flex().text_size(13).children(String(text).split("\n").map((s) => div().min_h(18).child(s)));
 
 /** A bot card: a coloured edge, its title, its markdown body. */
@@ -191,10 +207,7 @@ function chatLine(t, l, i, ctx) {
     .text_color(solid ? t.accent_foreground : t.foreground)
     .when(mine && Boolean(linked), (el) => el.border(1).border_color(t.accent))
     .when(Boolean(l.hl), (el) => el.border(2).border_color(HIGHLIGHT))
-    .when(Boolean(l.text) && !linked, (el) => el.child(paragraphs(l.text)))
-    .when(Boolean(linked), (el) => el.child(
-      TextView.html("tx-" + i, linked).selectable(true).text_size(13).text_color(t.foreground)
-        .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })))
+    .when(Boolean(l.text), (el) => el.children(textParts(t, l.text, i, ctx)))
     .when(Boolean(l.md), (el) => el.child(
       TextView.markdown("md-" + i, l.md).selectable(true).raw_html(false).text_size(13).text_color(mine ? t.accent_foreground : t.foreground)
         .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })))

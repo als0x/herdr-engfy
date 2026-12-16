@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cleanText, emojify, linkHtml, plainMd, cleanTitle } from "../mod/text.js";
+import { cleanText, emojify, linkHtml, plainMd, cleanTitle, splitFences } from "../mod/text.js";
 
 test("newlines and tabs become single spaces", () => {
   assert.equal(cleanText("a\nb\t c", 10), "a b c");
@@ -78,7 +78,8 @@ test("plainMd drops bold, italic, strike and inline code marks but keeps the wor
   assert.equal(plainMd("**Run a command** `cd /tmp; rm -f *.json`"), "Run a command cd /tmp; rm -f *.json");
   assert.equal(plainMd("fix: set `global.__currentYear` to the year"), "fix: set global.__currentYear to the year");
   assert.equal(plainMd("_italic_ word and ~~gone~~ and __bold__"), "italic word and gone and bold");
-  assert.equal(plainMd("```js\nconst a = 1;\n```"), "js\nconst a = 1;");
+  assert.equal(plainMd("```js\nconst a = 1;\n```"), "const a = 1;");
+  assert.equal(plainMd("tanya\n\n```PLAIN_TEXT\nuntuk solving\n```\nterima kasih"), "tanya\n\nuntuk solving\nterima kasih");
 });
 
 test("plainMd leaves arithmetic, snake_case and file globs alone", () => {
@@ -101,4 +102,30 @@ test("cleanTitle is plainMd, flattened and cut", () => {
 
 test("plainMd drops a backtick whose code was cut off by a shortened title", () => {
   assert.equal(plainMd("Tabot: **Run a command** `cd /tmp; rm -f *.js…"), "Tabot: Run a command cd /tmp; rm -f *.js…");
+});
+
+test("splitFences cuts a message into prose and code blocks, without the fence lines and the language label", () => {
+  const msg = "apakah ini relevan?\n\n```PLAIN_TEXT\nuntuk solvingnya tambahkan:\n  arn:aws:iam::1:role/x\n```\nterima kasih";
+  assert.deepEqual(splitFences(msg), [
+    { code: false, text: "apakah ini relevan?" },
+    { code: true, text: "untuk solvingnya tambahkan:\n  arn:aws:iam::1:role/x", lang: "PLAIN_TEXT" },
+    { code: false, text: "terima kasih" },
+  ]);
+});
+
+test("splitFences: no fence is one prose block; a fence that never closes takes the rest; empty parts are dropped", () => {
+  assert.deepEqual(splitFences("halo\ndunia"), [{ code: false, text: "halo\ndunia" }]);
+  assert.deepEqual(splitFences("lihat ini\n```\nbaris 1\nbaris 2"), [
+    { code: false, text: "lihat ini" },
+    { code: true, text: "baris 1\nbaris 2", lang: "" },
+  ]);
+  assert.deepEqual(splitFences("```sh\nls\n```"), [{ code: true, text: "ls", lang: "sh" }]);
+  assert.deepEqual(splitFences(""), []);
+});
+
+test("splitFences keeps inline backticks in prose and treats ```code on one line``` as a block too", () => {
+  assert.deepEqual(splitFences("pakai `ls -la` ya"), [{ code: false, text: "pakai `ls -la` ya" }]);
+  assert.deepEqual(splitFences("a ```echo hi``` b"), [
+    { code: false, text: "a" }, { code: true, text: "echo hi", lang: "" }, { code: false, text: "b" },
+  ]);
 });

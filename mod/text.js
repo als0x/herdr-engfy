@@ -52,6 +52,34 @@ export function linkHtml(text) {
   return found ? out + body(s.slice(at)) : null;
 }
 
+const FENCE = /```([\s\S]*?)(?:```|$)/g;
+/** What sits between a fence's backticks: an optional one-word language label on the first line, then the code. */
+function fenceParts(inner) {
+  const nl = inner.indexOf("\n");
+  const first = nl < 0 ? null : inner.slice(0, nl).trim();
+  const labelled = first !== null && /^[\w+#.-]{0,20}$/.test(first);
+  return { lang: labelled ? first : "", code: (labelled ? inner.slice(nl + 1) : inner).replace(/\n$/, "") };
+}
+
+/**
+ * A message cut into prose and code blocks, in order: [{code:false,text}] and [{code:true,text,lang}]. The fence lines
+ * and the language label ("```PLAIN_TEXT") are not in the text; a fence that never closes takes the rest of the message;
+ * empty parts are dropped. Inline `backticks` stay in the prose.
+ */
+export function splitFences(text) {
+  const src = String(text ?? ""), out = [];
+  const prose = (t) => { t = t.trim(); if (t) out.push({ code: false, text: t }); };
+  let at = 0;
+  for (const m of src.matchAll(FENCE)) {
+    prose(src.slice(at, m.index));
+    const { lang, code } = fenceParts(m[1]);
+    if (code.trim()) out.push({ code: true, text: code, lang });
+    at = m.index + m[0].length;
+  }
+  prose(src.slice(at));
+  return out;
+}
+
 /**
  * Markdown as plain words, for the one-line list and the toast: bold, italic, strike and code marks, headings, quote
  * marks and backslash escapes dropped, a link shown as its words and a picture as "[gambar]". What is inside code is
@@ -59,7 +87,9 @@ export function linkHtml(text) {
  */
 export function plainMd(s) {
   const codes = [];
-  let t = String(s ?? "").replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_m, _fence, code) => "\u0000" + (codes.push(code.trim()) - 1) + "\u0000");
+  const stash = (code) => "\u0000" + (codes.push(code) - 1) + "\u0000";
+  let t = String(s ?? "").replace(FENCE, (_m, inner) => stash(fenceParts(inner).code))
+    .replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_m, _tick, code) => stash(code.trim()));
   t = t.replace(/`+/g, "") // a code span cut off by a shortened title has no closing mark
     .replace(/!\[[^\]]*\]\([^)]*\)/g, "[gambar]")
     .replace(/\[((?:\\.|[^\]])+)\]\([^)]*\)/g, "$1")
