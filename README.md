@@ -147,3 +147,7 @@ herdr-app check mod  # herdr's own validation of the mod
 ```
 
 Everything except `mod/main.js` and `mod/ui.js` is pure and unit-tested; those two are the only files that import `herdr`. The design and the implementation plan are in [`docs/superpowers/`](docs/superpowers/).
+
+## License
+
+[MIT](LICENSE)

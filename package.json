@@ -1,6 +1,7 @@
 {
   "name": "herdr-inbox",
   "private": true,
+  "license": "MIT",
   "type": "module",
   "scripts": { "test": "node --test test/" }
 }
