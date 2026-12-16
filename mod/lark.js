@@ -1,6 +1,6 @@
 // Lark sources via `lark-cli` (user identity). Parsing is pure; exec is injected.
 import { larkLevel } from "./levels.js";
-import { cleanText } from "./text.js";
+import { cleanText, emojify } from "./text.js";
 import { cardMd, parseMessage } from "./content.js";
 
 // Search results are indexed by minute and can arrive late, so each poll looks a bit further back;
@@ -70,7 +70,7 @@ export function baseToken(entry) {
 }
 
 export function cardText(content) {
-  return cardMd(content, false).replace(/\s+/g, " ").trim();
+  return emojify(cardMd(content, false)).replace(/\s+/g, " ").trim();
 }
 
 /** The record's own URL, from the `url=` parameter of the card's first applink. */

@@ -7,6 +7,8 @@
 // @typedef {{items: Record<string, StoredItem>, lastOk: Record<string, number>,
 //            baseline: Record<string, boolean>, backoff: Record<string, {fails:number, skipUntil:number}>}} State
 
+import { emojify } from "./text.js";
+
 const MAX_PER_SOURCE = 500;
 const MAX_MSG_IDS = 200;
 
@@ -24,7 +26,7 @@ export function loadState(saved) {
     if (isObject(it) && it.id === id && typeof it.key === "string" && typeof it.source === "string") {
       // Older versions stored message bodies here; the shared state is readable by every mod, so drop them.
       const { lines: _l, detail: _d, ...rest } = it;
-      items[id] = rest;
+      items[id] = typeof rest.title === "string" ? { ...rest, title: emojify(rest.title) } : rest; // titles saved before emoji were converted
     }
   }
   return {

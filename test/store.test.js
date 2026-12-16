@@ -177,3 +177,8 @@ test("loadState drops message bodies an older version stored (lines, detail) and
   assert.equal(s.items["lk:grp:g"].read, true);
   assert.equal(s.items["lk:grp:g"].title, "t");
 });
+
+test("loadState turns a Chinese emoji code in a stored title into the emoji", () => {
+  const old = { items: { "lk:grp:g": { id: "lk:grp:g", key: "lark-group", source: "lark", title: "Rina: aman [笑哭]" } }, lastOk: {} };
+  assert.equal(loadState(old).items["lk:grp:g"].title, "Rina: aman 😂");
+});

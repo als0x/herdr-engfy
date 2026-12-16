@@ -61,6 +61,12 @@ id is known, and the popup shows the replies after the first one ("Memuat pesan 
 starting message arrives). About 0.45 s to the first screen and 1.1 s to the full thread in a bare environment. Each
 popup writes how long its steps took (names and milliseconds only) to `inbox.trace` in `shared.json`.
 
+## Emoji
+
+Lark writes its emoji in text as Chinese names in brackets (`[笑哭]`). The mod shows the common ones as emoji (😂), in the
+list and in the popup, and a code it does not know as `[emoji]`. A Markdown link whose text is Chinese is left alone.
+The table is in `mod/text.js`.
+
 ## Size, and enlarging a picture
 
 The popup is 55% of the window wide and 82% (with a reply box) or 60% high. Clicking a picture that has been shown opens

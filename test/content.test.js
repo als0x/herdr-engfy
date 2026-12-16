@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { parseMessage, MAX_BODY } from "../mod/content.js";
+import { cardText } from "../mod/lark.js";
 
 const m = (msg_type, content) => ({ msg_type, content });
 
@@ -51,4 +52,10 @@ test("HTML paragraphs in text become line breaks and entities are decoded", () =
 test("[Media: key], [File: key] and [Audio: key] markers inside a post become a file and leave the text", () => {
   assert.deepEqual(parseMessage(m("post", "[Media: file_v3_example_0001-0002]\ntitip cek, tombol klaim")), { text: "titip cek, tombol klaim", file: { kind: "Video", name: "" } });
   assert.deepEqual(parseMessage(m("post", "[File: file_v3_x]\nlaporan")), { text: "laporan", file: { kind: "File", name: "" } });
+});
+
+test("Chinese emoji codes show as emoji in a popup message and in the list title", () => {
+  assert.deepEqual(parseMessage(m("text", "cuma method reguler aja [笑哭]")), { text: "cuma method reguler aja 😂" });
+  assert.equal(cardText("pake herdr tui [泪奔]"), "pake herdr tui 😭");
+  assert.equal(parseMessage(m("interactive", '<card title="Halo">\nok [赞]\n</card>')).card.md, "ok 👍");
 });

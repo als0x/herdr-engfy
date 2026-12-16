@@ -1,6 +1,8 @@
 // What a Lark message contains, for the preview popup: text with its line breaks, a bot card, image keys, a file.
 // Pure. This is read live when the popup opens and never stored.
 
+import { emojify } from "./text.js";
+
 export const MAX_BODY = 4000;
 
 const unescapeLink = (t) => t.replace(/\\([[\]])/g, "$1");
@@ -19,7 +21,7 @@ export function cardMd(content, keepLinks) {
 }
 
 function tidy(s) {
-  const text = String(s ?? "").replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+  const text = emojify(String(s ?? "")).replace(/\r\n?/g, "\n").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
   const chars = [...text];
   return chars.length <= MAX_BODY ? text : chars.slice(0, MAX_BODY - 1).join("") + "…";
 }
