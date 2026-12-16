@@ -84,7 +84,10 @@ such key: check the record before retrying after an error).
 
 For a Base comment the table and record come from the card's record link (`lark-cli base +url-resolve`) and the view is
 the table's first view (`lark-cli base +view-list`). There is no "also send to the group": `lark-cli` has no such option.
-A failure keeps your text in the box and shows the error under it. Your sent message appears in the popup at once.
+Sending does not wait for Lark: Enter shows your message at once, marked "mengirim…", and empties the box; you can
+send the next one straight away. When Lark answers the mark goes away. If a send fails the message is taken back out,
+your text returns to the box (if the box is empty) and the error shows under it; sending the same text again reuses
+the idempotency key.
 
 ## Palette commands
 

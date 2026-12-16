@@ -177,11 +177,12 @@ function chatLine(t, l, i, ctx) {
     .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · buka lewat Open")));
   const meta = h_flex().gap(6).text_size(11).text_color(t.muted)
     .child(l.who || "—").child(stamp(t, l))
+    .when(Boolean(l.sending), (el) => el.child(div().text_color(t.dim).child("mengirim…")))
     .when(Boolean(l.hl), (el) => el.child(div().text_color(HIGHLIGHT).child(ctx.item.source === "gitlab" ? "● memicu item ini" : "● pesan yang memicu item ini")));
   if (own) {
     return h_flex().id("ln-" + i).w_full().justify_end()
       .child(v_flex().gap(3).items_end().max_w("80%")
-        .child(div().text_size(11).text_color(t.muted).child(stamp(t, l)))
+        .child(h_flex().gap(6).text_size(11).text_color(t.muted).child(stamp(t, l)).when(Boolean(l.sending), (el) => el.child(div().text_color(t.dim).child("mengirim…"))))
         .child(bubble));
   }
   const row = h_flex().gap(8).items_start()

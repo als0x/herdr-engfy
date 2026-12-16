@@ -16,6 +16,7 @@ import { gitlabSource, fetchDiscussion } from "./gitlab.js";
 import { downloadImage, sweepImages } from "./img.js";
 import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark.js";
 import { replyMode, replyLabel, defaultInThread, sendReply } from "./reply.js";
+import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
 import { cleanText } from "./text.js";
 import { kindLabel } from "./format.js";
@@ -133,6 +134,9 @@ export default class Inbox extends View {
     const it = getState().items[this.previewId];
     this.replyMode = null;
     this.replyReady = false;
+    this.outbox = []; // what I sent from this popup, shown after the loaded history
+    this.outboxCount = 0;
+    this.followEnd = false;
     this.replyStatus = null;
     this.pending = null;
     this.history = null;
@@ -214,25 +218,36 @@ export default class Inbox extends View {
     this.input.on("change", (_e, cx) => cx.notify());
   }
 
+  /**
+   * Enter: the message shows at once as "mengirim…" and the box empties, the send runs behind it. If it fails the
+   * message is taken back out, the text returns to the box (when it is empty) and the error shows under it. A retry of
+   * the same text reuses the idempotency key, so a send that did go through but timed out cannot post twice.
+   */
   submitReply(cx) {
-    if (!this.input || this.replyStatus?.kind === "sending") return;
+    if (!this.input) return;
     const text = this.input.value().trim();
     const it = this.replyItem;
     if (!text || !it) return;
-    // One idempotency key per draft: a retry after a timeout cannot post the same message twice.
-    if (this.pending?.text !== text || this.pending?.inThread !== this.inThread) this.pending = { text, inThread: this.inThread, key: "inbox-" + Math.random().toString(36).slice(2, 14) };
-    const key = this.pending.key;
-    this.replyStatus = { kind: "sending" };
+    const inThread = this.inThread;
+    const draft = this.pending?.text === text && this.pending?.inThread === inThread ? this.pending : { text, inThread, key: "inbox-" + Math.random().toString(36).slice(2, 14) };
+    this.pending = null;
+    const mine = pendingLine(++this.outboxCount, text);
+    this.outbox = [...this.outbox, mine];
+    this.input.set_value("");
+    this.replyStatus = null;
+    this.followEnd = true;
+    this.scrollToEnd = 2;
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await sendReply(run_, it, text, { inThread: this.inThread, key });
+      const r = await sendReply(run_, it, text, { inThread, key: draft.key });
       if (r.error) {
+        this.outbox = drop(this.outbox, mine.id);
+        this.pending = draft;
+        if (this.input.value().trim() === "") this.input.set_value(text);
         this.replyStatus = { kind: "error", text: r.error };
       } else {
-        this.pending = null;
-        this.input.set_value("");
-        if (r.line && this.history?.state === "ok") { this.history.lines = [...this.history.lines, r.line].sort((a, b) => a.time - b.time).slice(-20); this.scrollToEnd = 2; }
-        this.replyStatus = { kind: "sent", text: this.replyMode === "comment" ? "Komentar terkirim ke record Base" : it.kind === "group" ? (this.inThread ? "Terkirim di thread" : "Terkirim ke grup") : "Terkirim" };
+        this.outbox = settle(this.outbox, mine.id, r.line);
+        this.replyStatus = { kind: "sent", text: this.replyMode === "comment" ? "Komentar terkirim ke record Base" : it.kind === "group" ? (inThread ? "Terkirim di thread" : "Terkirim ke grup") : "Terkirim" };
       }
       cx.notify();
     });
@@ -256,12 +271,14 @@ export default class Inbox extends View {
     const it = getState().items[this.previewId] ?? null;
     const dismiss = () => closeOverlay(this.overlayId);
     const h = this.history;
-    if (this.scrollToEnd && h?.state === "ok" && h.lines?.length) {
-      const hl = h.lines.findIndex((l) => l.hl);
-      this.scroll.scroll_to_item((hl >= 0 ? hl : h.lines.length) + (h.rootPending ? 1 : 0)); // plus the "loading the first message" row // the message that made the item, else the footer after the lines
+    const all = h?.state === "ok" ? [...(h.lines ?? []), ...this.outbox] : [];
+    if (this.scrollToEnd && all.length) {
+      const hl = this.followEnd ? -1 : all.findIndex((l) => l.hl);
+      // the message that made the item, else (and after I send) the footer after the lines; plus the "loading the first message" row
+      this.scroll.scroll_to_item((hl >= 0 ? hl : all.length) + (h.rootPending ? 1 : 0));
       this.scrollToEnd--; // twice: the first request can land before every bubble has its height
     }
-    const shown = it && h?.state === "ok" ? { ...it, lines: h.lines } : it;
+    const shown = it && h?.state === "ok" ? { ...it, lines: all } : it;
     return previewView({
       theme: theme(),
       now,
