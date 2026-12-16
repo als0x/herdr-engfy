@@ -65,7 +65,8 @@ popup writes how long its steps took (names and milliseconds only) to `inbox.tra
 
 A Lark message that contains a web address (`https://…`) or a Markdown link shows it clickable; a click opens it in the
 browser. Only `http` and `https` are linked, the rest of the text is escaped, and the text stays selectable. Your own
-messages (on the accent colour) are plain text. GitLab comments and bot cards were already rendered as Markdown, so
+message with a link gets the plain bubble with an accent outline instead of the solid accent one, because a link would
+not show on the accent colour. GitLab comments and bot cards were already rendered as Markdown, so
 their links worked.
 
 ## Emoji
@@ -73,6 +74,13 @@ their links worked.
 Lark writes its emoji in text as Chinese names in brackets (`[笑哭]`). The mod shows the common ones as emoji (😂), in the
 list and in the popup, and a code it does not know as `[emoji]`. A Markdown link whose text is Chinese is left alone.
 The table is in `mod/text.js`.
+
+## While it loads
+
+A turning spinner with what is being loaded, and three message-shaped placeholders that pulse, show until the first
+messages arrive. A thread shows its replies first, with a spinner row ("Memuat pesan awal thread…") on top until the
+starting message is there. A message you just sent shows a spinner and "mengirim…" until Lark confirms it. The
+animation runs natively (`frames` and `loop` of the UI kit), so it costs no render per frame.
 
 ## Size, and enlarging a picture
 

@@ -107,6 +107,24 @@ const small = (t, id, label, onClick) =>
   h_flex().id(id).h(22).px(8).flex_none().items_center().rounded(5).cursor_pointer().border(1).border_color(t.accent)
     .text_size(11).text_color(t.accent).hover((s) => s.bg(t.hover)).on_click((_e, cx) => { onClick(cx); cx.notify(); }).child(label);
 
+const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
+/** A turning braille spinner, drawn natively (no render per frame). */
+const spinner = (t) => div().w(14).flex_none().text_color(t.accent).frames(SPIN, 80);
+
+const sendingMark = (t) => h_flex().gap(4).items_center().text_color(t.dim).child(spinner(t)).child(div().child("mengirim…"));
+
+/** While a conversation loads: a spinner with what is being loaded, and three message-shaped placeholders that pulse. */
+function loadingBlock(t, label) {
+  const bar = (w) => div().h(10).w(w).rounded(5).bg(t.border);
+  const ghost = (widths) => h_flex().gap(8).items_start()
+    .child(div().size(28).flex_none().rounded(14).bg(t.border))
+    .child(v_flex().gap(6).pt(2).children(widths.map(bar)));
+  return v_flex().gap(14)
+    .child(h_flex().gap(8).items_center().text_size(12).text_color(t.muted).child(spinner(t)).child(div().child(label)))
+    .child(v_flex().gap(14).loop("opacity", { from: 0.3, to: 0.85, period: 1000 })
+      .child(ghost([260, 180])).child(ghost([200])).child(ghost([300, 220])));
+}
+
 /** Text with its line breaks: one row per line, an empty line keeps its height. */
 const paragraphs = (text) => v_flex().text_size(13).children(String(text).split("\n").map((s) => div().min_h(18).child(s)));
 
@@ -164,11 +182,14 @@ function chatLine(t, l, i, ctx) {
   const own = Boolean(l.own) && !thread;
   const reply = thread && i > 0;
   const mine = Boolean(l.own);
-  // A message with a web address shows it clickable. My own messages sit on the accent colour, where a link would not show.
-  const linked = l.text && !mine ? linkHtml(l.text) : null;
+  // A message with a web address shows it clickable. My own message is on the accent colour, where a link would not
+  // show, so with a link it gets the plain bubble with an accent outline instead.
+  const linked = l.text ? linkHtml(l.text) : null;
+  const solid = mine && !linked;
   const bubble = v_flex().gap(6).px(10).py(7).rounded(10)
-    .bg(mine ? t.accent : t.surface)
-    .text_color(mine ? t.accent_foreground : t.foreground)
+    .bg(solid ? t.accent : t.surface)
+    .text_color(solid ? t.accent_foreground : t.foreground)
+    .when(mine && Boolean(linked), (el) => el.border(1).border_color(t.accent))
     .when(Boolean(l.hl), (el) => el.border(2).border_color(HIGHLIGHT))
     .when(Boolean(l.text) && !linked, (el) => el.child(paragraphs(l.text)))
     .when(Boolean(linked), (el) => el.child(
@@ -182,12 +203,12 @@ function chatLine(t, l, i, ctx) {
     .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · buka lewat Open")));
   const meta = h_flex().gap(6).text_size(11).text_color(t.muted)
     .child(l.who || "—").child(stamp(t, l))
-    .when(Boolean(l.sending), (el) => el.child(div().text_color(t.dim).child("mengirim…")))
+    .when(Boolean(l.sending), (el) => el.child(sendingMark(t)))
     .when(Boolean(l.hl), (el) => el.child(div().text_color(HIGHLIGHT).child(ctx.item.source === "gitlab" ? "● memicu item ini" : "● pesan yang memicu item ini")));
   if (own) {
     return h_flex().id("ln-" + i).w_full().justify_end()
       .child(v_flex().gap(3).items_end().max_w("80%")
-        .child(h_flex().gap(6).text_size(11).text_color(t.muted).child(stamp(t, l)).when(Boolean(l.sending), (el) => el.child(div().text_color(t.dim).child("mengirim…"))))
+        .child(h_flex().gap(6).text_size(11).text_color(t.muted).child(stamp(t, l)).when(Boolean(l.sending), (el) => el.child(sendingMark(t))))
         .child(bubble));
   }
   const row = h_flex().gap(8).items_start()
@@ -252,9 +273,9 @@ export function previewView(ctx) {
     .when(Boolean(it.meta), (el) => el.child(div().text_size(12).text_color(t.muted).child(cleanText(it.meta, 120))))
     .child(
       v_flex().id("preview-body").flex_1().min_h(0).overflow_y_scrollbar().when(Boolean(ctx.scroll), (el) => el.track_scroll(ctx.scroll)).rounded(8).bg(t.raised).p(12).gap(10)
-        .when(Boolean(ctx.loading), (el) => el.child(div().text_size(12).text_color(t.muted).child(it.source === "gitlab" ? "Memuat komentar dari GitLab…" : "Memuat 20 pesan terakhir dari Lark…")))
+        .when(Boolean(ctx.loading), (el) => el.child(loadingBlock(t, it.source === "gitlab" ? "Memuat komentar dari GitLab…" : "Memuat percakapan dari Lark…")))
         .when(Boolean(ctx.loadError), (el) => el.child(div().text_size(11).text_color(t.blocked).child("Gagal memuat: " + cleanText(ctx.loadError, 160) + ". Tidak ada salinan tersimpan; Open membuka sumbernya.")))
-        .when(Boolean(ctx.rootPending), (el) => el.child(div().text_size(11).text_color(t.muted).child("Memuat pesan awal thread…")))
+        .when(Boolean(ctx.rootPending), (el) => el.child(h_flex().gap(6).items_center().text_size(11).text_color(t.muted).loop("opacity", { from: 0.45, to: 1, period: 900 }).child(spinner(t)).child(div().child("Memuat pesan awal thread…"))))
         .when(hasLines, (el) => el.children(it.lines.map((l, i) => chatLine(t, l, i, ctx))))
         .when(hasLines, (el) => el.child(div().text_size(11).text_color(t.muted).child(linesNote(it, ctx.thread))))
         .when(!hasLines && !ctx.loading && !ctx.loadError, (el) =>
