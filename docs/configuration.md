@@ -22,7 +22,7 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | `sources.gitlab.<action>` | Level per GitLab todo `action_name`. Kinds not listed (e.g. `unmergeable`, `review_submitted`) are `list`. |
 | `sources.lark.dm / group / base / approval` | Level per Lark kind. |
 | `filters.gitlab_projects` | Only these projects (by name or `group/project`). Empty = all. |
-| `filters.lark_groups` | The Lark groups to follow, by **name**. `["*"]` = every group you follow. `["backend"]` = only that group is fetched and shown; any other group does not appear at all. `[]` = no group. Matching ignores case. |
+| `filters.lark_groups` | The Lark groups to follow, by **name**. `["*"]` = every group you follow. `["backend"]` = every message of that group is fetched; any other group only shows the messages that **@ you**. `[]` = only mentions, from every group. Matching ignores case. |
 | `filters.lark_bases` | Lark Bases whose automation messages (comment mentions, new comments) get their own `base` item. Each entry is a Base URL or token, e.g. `"https://x.larksuite.com/base/<token>?table=..."`. Empty = Base messages stay ordinary DMs. |
 | `filters.lark_group_only_mention` | `true`: only group messages that @ you. Default `false`: all messages. |
 | `filters.lark_respect_mute` | `true` (default): groups you muted in Lark are not fetched at all. |
@@ -34,15 +34,19 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 - `off` — ignored.
 
 A level follows the config as it is now: edit `lark_groups` (or a level under `sources`) and the items already in the list
-change level at the next poll, not only the ones that arrive afterwards. Taking a group out of `lark_groups` also removes
-its item from the list.
+change level at the next poll, not only the ones that arrive afterwards. Taking a group out of `lark_groups` removes its item from the list, unless the item is a mention.
+
+A message that @ you in a group that `lark_groups` does not name still shows, as an item of its own and at the group level
+(`sources.lark.group`, so it notifies when that is `notify`). Those groups are not read one by one: a second, single search
+over every group (`--is-at-me`) finds the mentions, so a quiet group is found as well as a busy one. Groups you muted stay out when
+`lark_respect_mute` is on.
 
 ## Behaviour you should know
 
 - **The first poll after every start is silent.** Whatever is already pending when herdr-app (or the mod) starts becomes
   the baseline, so you do not get a toast burst. Only things that arrive afterwards notify.
 - **At most 5 toasts per source per poll**; the rest are folded into one "+N lagi" toast.
-- **At most 20 Lark groups are watched.** With `["*"]` the 20 most recently active ones; with names, the first 20 of them.
+- **At most 20 Lark groups are read in full.** Mentions are searched in all of them at once. With `["*"]` the 20 most recently active ones; with names, the first 20 of them.
   A warning in the footer says when groups were left out.
 - **A failing source backs off** (1, 2, 4, then 8 poll intervals) and shows its error in the footer; the others keep working.
   Items already fetched stay in the list.

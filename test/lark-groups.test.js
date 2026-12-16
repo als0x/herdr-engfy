@@ -14,7 +14,7 @@ test("resolveGroups: only the named groups are fetched, however far down the lis
   const chats = many(25, { 24: "backend" });
   const r = resolveGroups(chats, cfg({ filters: { lark_groups: ["backend"] } }));
   assert.deepEqual(r.fetchIds, ["oc_24"]);
-  assert.deepEqual(r.warnings, []);
+  assert.ok(!r.warnings.some((w) => /dipilih/.test(w)), "one named group is no reason to warn about too many named");
 });
 
 test("resolveGroups: more than 20 named groups are cut to 20 with a warning", () => {
@@ -53,14 +53,14 @@ test("resolveGroups: two groups with the same name are both used", () => {
   assert.deepEqual(r.notifyIds.sort(), ["a", "b"]);
 });
 
-test("parseGroupMessages: one item per group, own messages dropped, level by group name", () => {
+test("parseGroupMessages: one item per group, own messages dropped", () => {
   const items = parseGroupMessages(fx.messages.data.messages, names, cfg({ filters: { lark_groups: ["backend"] } }), SELF);
   const backend = items.find((i) => i.id === "lk:grp:oc_backend");
   const random = items.find((i) => i.id === "lk:grp:oc_random");
   assert.equal(backend.count, 2);
   assert.deepEqual(backend.msgIds.sort(), ["om_g1", "om_g2"]);
   assert.equal(backend.level, "notify");
-  assert.equal(random.level, "list");
+  assert.equal(random.level, "notify");
   assert.equal(backend.kind, "group");
   assert.equal(backend.title, "Dimas: @Me tolong cek PR");
   assert.equal(backend.meta, "Backend · Lark");
@@ -174,4 +174,58 @@ test("a group item records which message is the newest (an id only)", () => {
   const items = parseGroupMessages([{ ...base, message_id: "om_old", create_time: "2099-01-01 09:00" }, { ...base, message_id: "om_new", create_time: "2099-01-01 10:00" }], new Map([["oc_b", "backend"]]), DEFAULTS, SELF);
   assert.equal(items[0].latest, "om_new");
   assert.equal(items[0].thread, undefined);
+});
+
+test("resolveGroups: every group that is not named goes to mentionIds, however many; '*' has none", () => {
+  const named = resolveGroups(many(3, { 1: "backend" }), cfg({ filters: { lark_groups: ["backend"] } }));
+  assert.deepEqual(named.mentionIds, ["oc_0", "oc_2"]);
+  assert.deepEqual(resolveGroups(many(3), cfg({ filters: { lark_groups: ["*"] } })).mentionIds, []);
+  const big = resolveGroups(many(60), cfg({ filters: { lark_groups: ["group0"] } }));
+  assert.equal(big.mentionIds.length, 59);
+  assert.deepEqual(big.warnings, []);
+});
+
+test("fetchGroups: groups that are not named are searched too, but only for messages that @ me", async () => {
+  const calls = [];
+  await fetchGroups(router(calls), cfg({ filters: { lark_groups: ["backend"] } }), Date.now(), SELF);
+  const searches = calls.filter((a) => a[1] === "+messages-search");
+  assert.equal(searches.length, 2);
+  const all = searches.find((a) => !a.includes("--is-at-me")), mentions = searches.find((a) => a.includes("--is-at-me"));
+  assert.equal(all[all.indexOf("--chat-id") + 1], "oc_backend");
+  // One search over every group, not one per group: a quiet group is found as well as a busy one.
+  assert.ok(!mentions.includes("--chat-id"));
+  assert.equal(mentions[mentions.indexOf("--chat-type") + 1], "group");
+});
+
+test("fetchGroups: of a search for mentions only the groups that are not named are kept", async () => {
+  const msg = (id, chat) => ({ ...fx.messages.data.messages[1], message_id: id, chat_id: chat, chat_name: chat, mentions: [{ id: SELF }] });
+  const exec = async (_c, args) => {
+    if (args[1] === "+chat-list") return { code: 0, stdout: JSON.stringify(fx.chats), stderr: "" };
+    const data = args.includes("--is-at-me")
+      ? [msg("m1", "oc_random"), msg("m2", "oc_backend"), msg("m3", "oc_muted_or_unknown")]
+      : [msg("m4", "oc_backend")];
+    return { code: 0, stdout: JSON.stringify({ ok: true, data: { messages: data } }), stderr: "" };
+  };
+  const r = await fetchGroups(exec, cfg({ filters: { lark_groups: ["backend"] } }), Date.now(), SELF);
+  const ids = r.items.flatMap((i) => i.msgIds).sort();
+  assert.deepEqual(ids, ["m1", "m4"]);
+});
+
+test("fetchGroups: with lark_groups [] only mentions are searched; '*' makes one search", async () => {
+  const none = [];
+  await fetchGroups(router(none), cfg({ filters: { lark_groups: [] } }), Date.now(), SELF);
+  const s = none.filter((a) => a[1] === "+messages-search");
+  assert.equal(s.length, 1);
+  assert.ok(s[0].includes("--is-at-me"));
+  const star = [];
+  await fetchGroups(router(star), DEFAULTS, Date.now(), SELF);
+  assert.equal(star.filter((a) => a[1] === "+messages-search").length, 1);
+});
+
+test("parseGroupMessages: a message from a group that is not named is a mention item at the group level", () => {
+  const items = parseGroupMessages(fx.messages.data.messages, names, cfg({ filters: { lark_groups: ["backend"] } }), SELF);
+  const random = items.find((i) => i.id === "lk:grp:oc_random");
+  assert.equal(random.mentioned, true);
+  assert.equal(random.level, "notify");
+  assert.ok(!items.find((i) => i.id === "lk:grp:oc_backend").mentioned);
 });

@@ -217,3 +217,16 @@ test("relevel drops the group items of a group that is not in lark_groups, and k
   assert.deepEqual(Object.keys(relevel(state, { ...DEFAULTS, filters: { ...DEFAULTS.filters, lark_groups: [] } }).items).sort(), ["c", "d"]);
   assert.deepEqual(Object.keys(relevel(state, DEFAULTS).items).sort(), ["a", "b", "c", "d"], "'*' keeps every group");
 });
+
+test("relevel keeps a group item that is a mention from a group that is not named, and gives it the group level", async () => {
+  const { relevel } = await import("../mod/store.js");
+  const { DEFAULTS } = await import("../mod/config.js");
+  const g = (id, meta, extra) => [id, { id, source: "lark", kind: "group", meta, level: "list", key: "k", read: false, done: false, snoozeUntil: 0, ...extra }];
+  const state = { ...emptyState(), items: Object.fromEntries([g("a", "Integration · Lark", { mentioned: true }), g("b", "swat · Lark", {})]) };
+  const only = { ...DEFAULTS, filters: { ...DEFAULTS.filters, lark_groups: ["backend"] } };
+  const next = relevel(state, only);
+  assert.deepEqual(Object.keys(next.items), ["a"]);
+  assert.equal(next.items.a.level, "notify");
+  const off = relevel(state, { ...only, sources: { ...only.sources, lark: { ...only.sources.lark, group: "list" } } });
+  assert.equal(off.items.a.level, "list");
+});

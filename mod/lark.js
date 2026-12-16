@@ -1,5 +1,5 @@
 // Lark sources via `lark-cli` (user identity). Parsing is pure; exec is injected.
-import { larkLevel } from "./levels.js";
+import { larkLevel, groupSelected } from "./levels.js";
 import { cleanText, emojify } from "./text.js";
 import { cardMd, parseMessage } from "./content.js";
 
@@ -205,8 +205,8 @@ const MAX_GROUPS = 20;
 const CHAT_CACHE_MS = 10 * 60_000;
 
 /**
- * Decide which groups to fetch (only the named ones, or every followed group for "*"; at most MAX_GROUPS) and which of
- * them notify.
+ * Decide which groups to fetch in full (only the named ones, or every followed group for "*"; at most MAX_GROUPS), which
+ * of them notify, and which others are only checked for messages that @ me.
  * @param {{chat_id: string, name: string}[]} chats followed groups, most active first
  */
 export function resolveGroups(chats, config) {
@@ -220,9 +220,12 @@ export function resolveGroups(chats, config) {
     for (const g of wanted) if (!found.has(g.toLowerCase())) warnings.push(`grup "${g}" tidak ditemukan di grup yang lo ikuti`);
   }
   const ordered = all ? chats : named;
+  const namedIds = new Set(named.map((c) => c.chat_id));
+  const others = all ? [] : chats.filter((c) => !namedIds.has(c.chat_id));
   if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} grup dipilih, hanya ${MAX_GROUPS} yang dipantau`);
   return {
     fetchIds: ordered.slice(0, MAX_GROUPS).map((c) => c.chat_id),
+    mentionIds: others.map((c) => c.chat_id),
     notifyIds: (all ? chats : named).map((c) => c.chat_id),
     warnings,
   };
@@ -246,6 +249,8 @@ export function parseGroupMessages(messages, chats, config, selfId) {
   for (const [chatId, list] of byChat) {
     const name = chats.get(chatId) ?? list[0].chat_name ?? chatId;
     const newest = list.reduce((a, b) => (b.ms > a.ms ? b : a));
+    // A group that is not named is only searched for messages that @ me, so what arrives from it is a mention.
+    const selected = groupSelected(config, name);
     items.push({
       id: "lk:grp:" + chatId,
       source: "lark",
@@ -254,7 +259,8 @@ export function parseGroupMessages(messages, chats, config, selfId) {
       meta: name + " · Lark",
       url: newest.message_app_link ?? null,
       time: newest.ms,
-      level: larkLevel(config, "group", name),
+      level: selected ? larkLevel(config, "group", name) : config.sources.lark.group,
+      ...(selected ? {} : { mentioned: true }),
       latest: newest.message_id,
       msgIds: list.map((m) => m.message_id),
       count: list.length,
@@ -361,18 +367,26 @@ export async function fetchHistory(exec, item, selfId, opts = {}) {
 export async function fetchGroups(exec, config, since, selfId, cache = {}) {
   const listed = await listChats(exec, config, cache);
   if (listed.error) return { items: [], error: listed.error, warnings: [] };
-  const { fetchIds, warnings } = resolveGroups(listed.chats, config);
-  if (fetchIds.length === 0) return { items: [], warnings };
-  const args = [
-    "im", "+messages-search", "--chat-id", fetchIds.join(","), "--as", "user", "--format", "json",
+  const { fetchIds, mentionIds, warnings } = resolveGroups(listed.chats, config);
+  // The groups that are named are read in full; every other group only for messages that @ me.
+  // The others are not searched chat by chat (a quiet group would be missed past 20): one search over every group for
+  // messages that @ me, of which only the groups that are followed, not muted and not named are kept.
+  const searches = [
+    { ids: fetchIds, atMe: config.filters.lark_group_only_mention, keep: null },
+    { ids: null, atMe: true, keep: new Set(mentionIds) },
+  ].filter((s) => (s.ids ? s.ids.length > 0 : s.keep.size > 0));
+  if (searches.length === 0) return { items: [], warnings };
+  const results = await Promise.all(searches.map((s) => larkJson(exec, [
+    "im", "+messages-search", ...(s.ids ? ["--chat-id", s.ids.join(",")] : ["--chat-type", "group"]), "--as", "user", "--format", "json",
     "--no-reactions", "--page-all", "--page-limit", "3", "--page-size", "50",
     "--start", toLocalIso(since - OVERLAP_MS),
-  ];
-  if (config.filters.lark_group_only_mention) args.push("--is-at-me");
-  const { json, error } = await larkJson(exec, args);
-  if (error) return { items: [], error, warnings };
+    ...(s.atMe ? ["--is-at-me"] : []),
+  ])));
+  const failed = results.find((r) => r.error);
+  if (failed) return { items: [], error: failed.error, warnings };
   const names = new Map(listed.chats.map((c) => [c.chat_id, c.name]));
-  return { items: parseGroupMessages(json?.data?.messages ?? [], names, config, selfId), warnings };
+  const messages = results.flatMap((r, i) => (r.json?.data?.messages ?? []).filter((m) => !searches[i].keep || searches[i].keep.has(m.chat_id)));
+  return { items: parseGroupMessages(messages, names, config, selfId), warnings };
 }
 
 /** @param {() => Promise<string>} getSelfId */

@@ -19,6 +19,13 @@ export function larkLevel(config, kind, groupName) {
   return groups.some((g) => g.toLowerCase() === name) ? "notify" : "list";
 }
 
+/** Whether `lark_groups` names this group ("*" names every group; case is ignored). */
+export function groupSelected(config, groupName) {
+  const wanted = config.filters.lark_groups;
+  const name = String(groupName ?? "").toLowerCase();
+  return wanted.includes("*") || wanted.some((g) => g.toLowerCase() === name);
+}
+
 /** @param {{name: string, path_with_namespace: string} | null} project */
 export function allowProject(config, project) {
   const wanted = config.filters.gitlab_projects;
