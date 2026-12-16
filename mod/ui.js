@@ -195,9 +195,11 @@ function linesNote(it, thread) {
 function menuIcon(t, l, i, ctx, color) {
   const open = ctx.actions.itemMenu;
   if (!open || l.sending) return null;
+  let from = null; // the icon's place when it was pressed: the menu opens under it
   return h_flex().id("mnu-" + i).absolute().top(4).right(4).size(22).items_center().justify_center().rounded(5).cursor_pointer()
     .text_color(color).hover((s) => s.bg(t.hover))
-    .on_click((_e, cx) => { open(l); cx.notify(); })
+    .on_mouse_down("left", (e) => { from = e.bounds ?? null; })
+    .on_click((_e, cx) => { open(l, from); from = null; cx.notify(); })
     .child(div().text_size(14).line_height("14px").child("\u22ef"));
 }
 

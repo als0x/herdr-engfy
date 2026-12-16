@@ -22,3 +22,17 @@ export function itemMenuProps(item, line) {
     time: typeof line.time === "number" && Number.isFinite(line.time) ? line.time : null,
   };
 }
+
+const finite = (n) => typeof n === "number" && Number.isFinite(n);
+
+/**
+ * Where the menu opens: just under the icon that was pressed, left edges together, so it appears where the pointer is.
+ * `bounds` are the icon's window pixels from its mouse-down; the gap is 4 logical pixels, which the zoom scales.
+ * Without usable bounds nothing is returned and the app places the popup itself.
+ * @returns {{x: number, y: number} | undefined}
+ */
+export function menuAt(bounds, zoom) {
+  if (!bounds || !finite(bounds.x) || !finite(bounds.y) || !finite(bounds.width) || !finite(bounds.height)) return undefined;
+  const z = finite(zoom) && zoom > 0 ? zoom : 1;
+  return { x: bounds.x, y: bounds.y + bounds.height + 4 * z };
+}

@@ -4,7 +4,7 @@ import { View } from "gpui-kit";
 import { InputState, ScrollHandle } from "gpui-base";
 import {
   exec, theme, window, notify, setBadge, shared, setShared, run, nextCommand,
-  appHome, readTextFile, spaces, checking, props, openOverlay, closeOverlay,
+  appHome, readTextFile, spaces, checking, props, openOverlay, closeOverlay, settings,
 } from "herdr";
 import { readdir, unlink } from "fs/promises";
 import { parseConfig } from "./config.js";
@@ -18,7 +18,7 @@ import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark
 import { replyMode, replyLabel, defaultInThread, sendReply } from "./reply.js";
 import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
-import { itemMenuProps } from "./menu.js";
+import { itemMenuProps, menuAt } from "./menu.js";
 import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
 import { inboxView, previewView, imageView } from "./ui.js";
@@ -27,6 +27,11 @@ const STATE_KEY = "inbox.state";
 const LOCK_KEY = "inbox.lock";
 const TICK_MS = 1000;
 const SNOOZE_MS = 3600_000;
+// Where the message menu opens, as the part of the overlay spec it adds: under the icon pressed, else the app's default.
+const place = (from) => {
+  const at = menuAt(from, Number(settings()?.zoom));
+  return at ? { at } : {};
+};
 
 const getState = () => {
   const s = shared(STATE_KEY);
@@ -310,7 +315,7 @@ export default class Inbox extends View {
         submit: (cx) => this.submitReply(cx),
       } : null,
       actions: {
-        ...(this.itemMenu && it ? { itemMenu: (line) => openOverlay({ mod: this.itemMenu, props: itemMenuProps(it, line), kind: "popup" }) } : {}),
+        ...(this.itemMenu && it ? { itemMenu: (line, from) => openOverlay({ mod: this.itemMenu, props: itemMenuProps(it, line), kind: "popup", ...place(from) }) } : {}),
         close: dismiss,
         showImage: (messageId, key, cx) => this.showImage(messageId, key, cx),
         openImage: (path) => openOverlay({ mod: "inbox", props: { image: path }, kind: "dialog", width: 0.7, height: 0.85 }),

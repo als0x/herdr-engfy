@@ -41,3 +41,20 @@ test("a long or non-string name is cut or dropped", () => {
   assert.equal(itemMenuProps(item, { ...line, who: "n".repeat(200) }).who.length, 60);
   assert.equal(itemMenuProps(item, { ...line, who: 42 }).who, "");
 });
+
+import { menuAt } from "../mod/menu.js";
+
+test("the menu opens just under the icon, left edges together, the gap scaled by the zoom", () => {
+  assert.deepEqual(menuAt({ x: 300, y: 120, width: 22, height: 22 }, 0.9), { x: 300, y: 120 + 22 + 4 * 0.9 });
+  assert.deepEqual(menuAt({ x: 10, y: 20, width: 22, height: 22 }, 1), { x: 10, y: 46 });
+});
+
+test("without a usable press position the menu keeps the app's default place", () => {
+  for (const bad of [undefined, null, {}, { x: "1", y: 2, width: 3, height: 4 }, { x: NaN, y: 0, width: 1, height: 1 }, { x: 1, y: 2, width: Infinity, height: 4 }]) {
+    assert.equal(menuAt(bad, 1), undefined, JSON.stringify(bad));
+  }
+});
+
+test("a missing or bad zoom counts as 1", () => {
+  for (const z of [undefined, null, 0, -1, NaN, "x"]) assert.deepEqual(menuAt({ x: 0, y: 0, width: 10, height: 10 }, z), { x: 0, y: 14 });
+});

@@ -61,7 +61,7 @@ over every group (`--is-at-me`) finds the mentions, so a quiet group is found as
 `item_menu` lets another mod act on one message of the popup. Set it to the folder name of a mod under
 `~/.config/herdr-app/mods/`: lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 64
 characters, and not `inbox` itself. The popup then shows a `⋯` icon at the top right of each message's bubble. Clicking it
-opens that mod as a popup at the pointer, with these props:
+opens that mod as a popup just under the icon (left edges together), with these props:
 
 | Prop | Value |
 | --- | --- |
