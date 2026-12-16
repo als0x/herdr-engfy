@@ -61,6 +61,13 @@ id is known, and the popup shows the replies after the first one ("Memuat pesan 
 starting message arrives). About 0.45 s to the first screen and 1.1 s to the full thread in a bare environment. Each
 popup writes how long its steps took (names and milliseconds only) to `inbox.trace` in `shared.json`.
 
+## Links in messages
+
+A Lark message that contains a web address (`https://…`) or a Markdown link shows it clickable; a click opens it in the
+browser. Only `http` and `https` are linked, the rest of the text is escaped, and the text stays selectable. Your own
+messages (on the accent colour) are plain text. GitLab comments and bot cards were already rendered as Markdown, so
+their links worked.
+
 ## Emoji
 
 Lark writes its emoji in text as Chinese names in brackets (`[笑哭]`). The mod shows the common ones as emoji (😂), in the

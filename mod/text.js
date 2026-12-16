@@ -24,3 +24,30 @@ const EMOJI = {
 export function emojify(s) {
   return String(s ?? "").replace(/\[([㐀-鿿]{1,6})\](?!\()/g, (_m, name) => EMOJI[name] ?? "[emoji]");
 }
+
+const attr = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const body = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\r?\n/g, "<br>");
+const LINKS = /\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)|https?:\/\/[^\s<>]+/gi;
+
+/**
+ * A message's text as HTML with its web addresses (and Markdown links) clickable, or null when it has none. Only
+ * http and https are linked; everything else is escaped, so the text cannot add markup of its own.
+ */
+export function linkHtml(text) {
+  const s = String(text ?? "");
+  let out = "";
+  let at = 0;
+  let found = false;
+  for (const m of s.matchAll(LINKS)) {
+    found = true;
+    out += body(s.slice(at, m.index));
+    if (m[2]) {
+      out += `<a href="${attr(m[2])}">${attr(m[1])}</a>`;
+    } else {
+      const url = m[0].replace(/[.,;:!?)\]}'"]+$/, "");
+      out += `<a href="${attr(url)}">${attr(url)}</a>` + body(m[0].slice(url.length));
+    }
+    at = m.index + m[0].length;
+  }
+  return found ? out + body(s.slice(at)) : null;
+}

@@ -1,7 +1,7 @@
 // Rendering only. Everything here draws from a plain `ctx` built by main.js; no state lives in this file.
 import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, TextView } from "gpui-base";
-import { cleanText } from "./text.js";
+import { cleanText, linkHtml } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
 
 const CHIPS = [
@@ -164,11 +164,16 @@ function chatLine(t, l, i, ctx) {
   const own = Boolean(l.own) && !thread;
   const reply = thread && i > 0;
   const mine = Boolean(l.own);
+  // A message with a web address shows it clickable. My own messages sit on the accent colour, where a link would not show.
+  const linked = l.text && !mine ? linkHtml(l.text) : null;
   const bubble = v_flex().gap(6).px(10).py(7).rounded(10)
     .bg(mine ? t.accent : t.surface)
     .text_color(mine ? t.accent_foreground : t.foreground)
     .when(Boolean(l.hl), (el) => el.border(2).border_color(HIGHLIGHT))
-    .when(Boolean(l.text), (el) => el.child(paragraphs(l.text)))
+    .when(Boolean(l.text) && !linked, (el) => el.child(paragraphs(l.text)))
+    .when(Boolean(linked), (el) => el.child(
+      TextView.html("tx-" + i, linked).selectable(true).text_size(13).text_color(t.foreground)
+        .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })))
     .when(Boolean(l.md), (el) => el.child(
       TextView.markdown("md-" + i, l.md).selectable(true).raw_html(false).text_size(13).text_color(mine ? t.accent_foreground : t.foreground)
         .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })))
