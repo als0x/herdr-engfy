@@ -8,7 +8,7 @@ import {
 } from "herdr";
 import { readdir, unlink } from "fs/promises";
 import { parseConfig } from "./config.js";
-import { emptyState, loadState, markRead, markAllRead, markDone, snooze, selectItems, unreadCount } from "./store.js";
+import { emptyState, loadState, markRead, markAllRead, markDone, snooze, selectItems, unreadCount, relevel } from "./store.js";
 import { runCycle, applyResults } from "./poll.js";
 import { tryAcquire } from "./lock.js";
 import { wrapExec, withDirectLark } from "./shell.js";
@@ -345,7 +345,7 @@ export default class Inbox extends View {
     const sources = [gitlabSource(run_), larkDmSource(run_, getSelfId), larkGroupSource(run_, getSelfId)];
     const results = await runCycle({ sources, config: this.config, state: getState(), now: startedAt });
     // Apply to the CURRENT state: the user may have clicked while the fetches were running.
-    const r = applyResults(getState(), results, startedAt, this.config.interval_seconds * 1000);
+    const r = applyResults(relevel(getState(), this.config), results, startedAt, this.config.interval_seconds * 1000);
     putState(r.state);
     setShared(STATUS_KEY, {
       warnings: [...parsed.warnings.filter((w) => !w.includes("tidak ada")), ...r.warnings],

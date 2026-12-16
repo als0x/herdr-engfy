@@ -35,6 +35,9 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 
 A Lark group that is not in `lark_groups` is `list`, not `off`: it still shows up, without a sound.
 
+A level follows the config as it is now: edit `lark_groups` (or a level under `sources`) and the items already in the list change
+level at the next poll, not only the ones that arrive afterwards.
+
 ## Behaviour you should know
 
 - **The first poll after every start is silent.** Whatever is already pending when herdr-app (or the mod) starts becomes

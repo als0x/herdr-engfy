@@ -182,3 +182,24 @@ test("loadState turns a Chinese emoji code in a stored title into the emoji", ()
   const old = { items: { "lk:grp:g": { id: "lk:grp:g", key: "lark-group", source: "lark", title: "Rina: aman [笑哭]" } }, lastOk: {} };
   assert.equal(loadState(old).items["lk:grp:g"].title, "Rina: aman 😂");
 });
+
+test("relevel: an item keeps the level its group has under the CURRENT config, not the one it arrived with", async () => {
+  const { relevel } = await import("../mod/store.js");
+  const { DEFAULTS } = await import("../mod/config.js");
+  const mk = (id, kind, meta, level) => [id, { id, source: kind === "mentioned" ? "gitlab" : "lark", kind, meta, level, key: "k", read: false, done: false, snoozeUntil: 0 }];
+  const state = { ...emptyState(), items: Object.fromEntries([
+    mk("a", "group", "backend | Slack · Lark", "list"),
+    mk("b", "group", "swat | Slack · Lark", "notify"),
+    mk("c", "dm", "Lark · DM", "list"),
+    mk("d", "mentioned", "proj · Rina", "notify"),
+  ]) };
+  const config = { ...DEFAULTS, sources: { ...DEFAULTS.sources, lark: { ...DEFAULTS.sources.lark, dm: "notify", group: "notify" }, gitlab: { ...DEFAULTS.sources.gitlab, mentioned: "list" } },
+    filters: { ...DEFAULTS.filters, lark_groups: ["Backend | slack"] } };
+  const next = relevel(state, config);
+  assert.equal(next.items.a.level, "notify");
+  assert.equal(next.items.b.level, "list");
+  assert.equal(next.items.c.level, "notify");
+  assert.equal(next.items.d.level, "list");
+  assert.equal(state.items.b.level, "notify", "the old state is not changed");
+  assert.equal(relevel(next, config), next, "nothing to change returns the same state");
+});
