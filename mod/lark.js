@@ -25,10 +25,10 @@ export function parseLarkTime(text) {
 }
 
 /** Run lark-cli and return its parsed JSON, or {error}. */
-export async function larkJson(exec, args) {
+export async function larkJson(exec, args, opts) {
   let r;
   try {
-    r = await exec("lark-cli", args);
+    r = await (opts ? exec("lark-cli", args, opts) : exec("lark-cli", args));
   } catch (e) {
     return { error: "lark-cli gagal dijalankan: " + (e?.message ?? e) };
   }

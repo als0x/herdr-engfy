@@ -2,6 +2,7 @@
 // writes. Pure apart from the injected exec.
 import { larkJson } from "./lark.js";
 import { cleanText } from "./text.js";
+import { withAttachments } from "./attach.js";
 
 const isRecordLink = (url) => /^https:\/\/[^/]+\/record\/[^/?#]+/.test(String(url ?? ""));
 
@@ -31,19 +32,44 @@ export function replyMode(item) {
   return null;
 }
 
-async function chatReply(exec, item, text, { inThread, now, key }) {
-  // JSON content, not --text: lark-cli reads a --text that starts with "@" as a file name and "-" as stdin.
-  const args = ["im", "+messages-reply", "--message-id", replyTarget(item), "--msg-type", "text", "--content", JSON.stringify({ text }), "--as", "user", "--format", "json"];
-  if (inThread && item.kind === "group") args.push("--reply-in-thread");
-  if (key) args.push("--idempotency-key", key);
-  const { json, error } = await larkJson(exec, args);
-  if (error) return { error };
-  const id = json?.data?.message_id;
-  // lark-cli times are minute-precise: round down so my line sorts with the polled copy of the same message.
-  return id ? { ok: true, line: { id, who: "Kamu", own: true, text, time: Math.floor(now / 60_000) * 60_000 } } : { ok: true };
+/**
+ * A chat reply: the text (if any), then each attachment as a message of its own (Lark takes one file per message).
+ * Stops at the first failure and says what is left to send, so a retry does not repeat what already went out.
+ */
+async function chatReply(exec, item, text, { inThread, now, key, chat, attachments }) {
+  const target = replyTarget(item);
+  const send = (extra, n, opts) => {
+    const args = ["im", "+messages-reply", "--message-id", target, ...extra, "--as", "user", "--format", "json"];
+    if (inThread && item.kind === "group") args.push("--reply-in-thread");
+    if (key) args.push("--idempotency-key", n === 0 ? key : `${key}-${n}`);
+    return larkJson(exec, args, opts);
+  };
+  const sent = { first: null, text: false, files: [] };
+  const fail = (error) => {
+    const unsent = { text: sent.text ? "" : text, attachments: attachments.filter((a) => !sent.files.includes(a)) };
+    // lark-cli times are minute-precise: round down so my line sorts with the polled copy of the same message.
+    const line = sent.first ? { id: sent.first, who: "Kamu", own: true, text: withAttachments(sent.text ? text : "", sent.files), time: Math.floor(now / 60_000) * 60_000 } : undefined;
+    return { error, unsent, ...(line ? { line } : {}) };
+  };
+  if (text) {
+    // JSON content, not --text: lark-cli reads a --text that starts with "@" as a file name and "-" as stdin.
+    const r = await send(["--msg-type", "text", "--content", JSON.stringify({ text: chat ?? text })], 0);
+    if (r.error) return fail(r.error);
+    sent.text = true;
+    sent.first = r.json?.data?.message_id ?? null;
+  }
+  for (const [i, a] of attachments.entries()) {
+    const r = await send([a.kind === "image" ? "--image" : "--file", a.name], i + 1, { cwd: a.dir });
+    if (r.error) return fail(r.error);
+    sent.files.push(a);
+    sent.first ??= r.json?.data?.message_id ?? null;
+  }
+  return sent.first
+    ? { ok: true, line: { id: sent.first, who: "Kamu", own: true, text: withAttachments(text, attachments), time: Math.floor(now / 60_000) * 60_000 } }
+    : { ok: true };
 }
 
-async function baseComment(exec, item, text) {
+async function baseComment(exec, item, text, elements) {
   const resolved = await larkJson(exec, ["base", "+url-resolve", "--url", item.url, "--as", "user"]);
   if (resolved.error) return { error: resolved.error };
   const { base_token: base, table_id: table, record_id: record } = resolved.json?.data ?? {};
@@ -55,21 +81,26 @@ async function baseComment(exec, item, text) {
   if (!view) return { error: "Tabel ini tidak punya view yang bisa dibaca" };
   const posted = await larkJson(exec, [
     "drive", "+add-comment", "--doc", base, "--type", "bitable", "--block-id", `${table}!${record}!${view}`,
-    "--content", JSON.stringify([{ type: "text", text }]), "--as", "user",
+    "--content", JSON.stringify(elements ?? [{ type: "text", text }]), "--as", "user",
   ]);
   return posted.error ? { error: posted.error } : { ok: true };
 }
 
 /**
- * Send `text` for `item`. Returns {ok, line?} or {error}. `line` is my own message, for the popup to show at once.
- * @param {{inThread?: boolean, now?: number, key?: string}} opts `key` is an idempotency key: reuse it to retry one draft.
+ * Send `text` (plus attachments) for `item`. Returns {ok, line?} or {error, unsent?, line?}. `line` is my own message,
+ * for the popup to show at once; `unsent` is what a failure left unsent (text and attachments), to put back in the box.
+ * @param {{inThread?: boolean, now?: number, key?: string, chat?: string, elements?: object[], attachments?: object[]}} opts
+ *   `key` is an idempotency key: reuse it to retry one draft. `chat` is the text with <at> tags for a chat message,
+ *   `elements` the same as an element list for a Base comment; `text` is what is shown.
  */
 export async function sendReply(exec, item, text, opts = {}) {
   const body = String(text ?? "").trim();
-  if (!body) return { error: "Tulis sesuatu dulu" };
+  const attachments = opts.attachments ?? [];
+  if (!body && attachments.length === 0) return { error: "Tulis sesuatu dulu" };
   const mode = replyMode(item);
   if (!mode) return { error: "Item ini tidak bisa dibalas" };
-  return mode === "comment"
-    ? baseComment(exec, item, body)
-    : chatReply(exec, item, body, { inThread: Boolean(opts.inThread), now: opts.now ?? Date.now(), key: opts.key });
+  if (mode === "comment") {
+    return attachments.length ? { error: "Komentar record Base tidak bisa membawa lampiran" } : baseComment(exec, item, body, opts.elements);
+  }
+  return chatReply(exec, item, body, { inThread: Boolean(opts.inThread), now: opts.now ?? Date.now(), key: opts.key, chat: opts.chat?.trim(), attachments });
 }

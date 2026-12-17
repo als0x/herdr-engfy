@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { replyMode, replyTarget, replyLabel, defaultInThread, sendReply } from "../mod/reply.js";
+import { makeAttachment } from "../mod/attach.js";
 
 const line = (id, over = {}) => ({ id, who: "Rina", text: "x", time: 1, ...over });
 const dm = { id: "lk:dm:1", source: "lark", kind: "dm", lines: [line("om_1"), line("om_2", { own: true, who: "Kamu" })], msgIds: ["om_1"] };
@@ -59,7 +60,7 @@ test("empty text sends nothing", async () => {
 test("a failed send returns the error and no line", async () => {
   const { exec } = recorder(() => ({ code: 1, stdout: JSON.stringify({ ok: false, error: { message: "no permission" } }), stderr: "" }));
   const r = await sendReply(exec, dm, "hi");
-  assert.deepEqual(r, { error: "no permission" });
+  assert.deepEqual(r, { error: "no permission", unsent: { text: "hi", attachments: [] } });
 });
 
 test("a reply that succeeds without a message id still succeeds, without a line", async () => {
@@ -137,4 +138,63 @@ test("defaultInThread follows the message being replied to, not any older line o
   const last = { ...grp, lines: [line("b"), line("a", { thread: "omt_1", tpos: 2 })] };
   assert.equal(defaultInThread(last), true);
   assert.equal(defaultInThread({ ...dm, lines: [line("a", { thread: "omt_1", tpos: 2 })] }), false); // only groups
+});
+
+const att = (path) => makeAttachment(path);
+const rec3 = (answer) => { const calls = []; return { calls, exec: async (c, a, o) => { calls.push({ args: a, cwd: o?.cwd }); return answer(a, calls.length); } }; };
+
+test("with a mention, what is sent has the <at> tag and the line I get back has the plain text", async () => {
+  const { exec, calls } = rec3(() => ok({ message_id: "om_new" }));
+  const r = await sendReply(exec, grp, "cek @Rina ya", { chat: 'cek <at user_id="ou_1">Rina</at> ya', now: 60_000 });
+  assert.equal(JSON.parse(calls[0].args[calls[0].args.indexOf("--content") + 1]).text, 'cek <at user_id="ou_1">Rina</at> ya');
+  assert.equal(r.line.text, "cek @Rina ya");
+});
+
+test("attachments go after the text, one message each: an image as --image, anything else as --file, run in the file's folder", async () => {
+  const { exec, calls } = rec3((_a, n) => ok({ message_id: "om_" + n }));
+  const r = await sendReply(exec, dm, "ini filenya", { attachments: [att("/Users/x/Pic/foto 1.png"), att("/Users/x/Docs/laporan.pdf")], key: "inbox-k", now: 60_000 });
+  assert.equal(calls.length, 3);
+  assert.ok(calls[0].args.includes("--msg-type") && calls[0].cwd === undefined);
+  assert.deepEqual(calls[1].args.slice(0, 6), ["im", "+messages-reply", "--message-id", "om_1", "--image", "foto 1.png"]);
+  assert.equal(calls[1].cwd, "/Users/x/Pic");
+  assert.deepEqual(calls[2].args.slice(4, 6), ["--file", "laporan.pdf"]);
+  assert.equal(calls[2].cwd, "/Users/x/Docs");
+  assert.deepEqual(calls.map((c) => c.args[c.args.indexOf("--idempotency-key") + 1]), ["inbox-k", "inbox-k-1", "inbox-k-2"]);
+  assert.equal(r.ok, true);
+  assert.equal(r.line.id, "om_1");
+  assert.equal(r.line.text, "ini filenya\n📎 foto 1.png\n📎 laporan.pdf");
+});
+
+test("attachments only send no text message; a group thread reply keeps --reply-in-thread on every message", async () => {
+  const { exec, calls } = rec3(() => ok({ message_id: "om_x" }));
+  await sendReply(exec, grp, "", { attachments: [att("/a/b.png"), att("/a/c.zip")], inThread: true });
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((c) => c.args.includes("--reply-in-thread")));
+  assert.ok(!calls.some((c) => c.args.includes("--msg-type")));
+});
+
+test("a failure after the text went out: the error, the line of what did go, and what is left to retry", async () => {
+  const { exec } = rec3((_a, n) => (n === 2 ? { code: 1, stdout: "", stderr: "file too large" } : ok({ message_id: "om_" + n })));
+  const r = await sendReply(exec, dm, "hai", { attachments: [att("/a/1.png"), att("/a/2.png")], now: 60_000 });
+  assert.match(r.error, /file too large/);
+  assert.deepEqual(r.unsent, { text: "", attachments: [att("/a/1.png"), att("/a/2.png")] });
+  assert.equal(r.line.text, "hai");
+});
+
+test("a failure of the text itself leaves everything unsent and no line", async () => {
+  const { exec } = rec3(() => ({ code: 1, stdout: "", stderr: "rate limited" }));
+  const r = await sendReply(exec, dm, "hai", { attachments: [att("/a/1.png")] });
+  assert.match(r.error, /rate limited/);
+  assert.deepEqual(r.unsent, { text: "hai", attachments: [att("/a/1.png")] });
+  assert.equal(r.line, undefined);
+});
+
+test("a Base record comment is sent as the element list, mentions included; it cannot carry a file", async () => {
+  const { exec, calls } = rec3((a) => (a[0] === "base" && a[1] === "+url-resolve" ? ok({ base_token: "B", table_id: "T", record_id: "R" })
+    : a[1] === "+view-list" ? ok({ views: [{ id: "V" }] }) : ok({})));
+  const elements = [{ type: "text", text: "cek " }, { type: "mention_user", mention_user: "ou_1" }];
+  assert.equal((await sendReply(exec, base, "cek @Rina", { elements })).ok, true);
+  const post = calls.at(-1).args;
+  assert.deepEqual(JSON.parse(post[post.indexOf("--content") + 1]), elements);
+  assert.match((await sendReply(exec, base, "x", { attachments: [att("/a/b.png")] })).error, /lampiran/i);
 });
