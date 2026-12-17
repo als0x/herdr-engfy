@@ -129,6 +129,35 @@ send the next one straight away. When Lark answers the mark goes away. If a send
 your text returns to the box (if the box is empty) and the error shows under it; sending the same text again reuses
 the idempotency key.
 
+## Mentioning people
+
+Type `@` and some letters in the reply box: a list of matching people appears above the box. Pick one with a click, or
+with the arrow keys and Enter or Tab (Esc closes the list). The name becomes a chip in the box and a space is added after
+it. When the message is sent the chip is an `<at user_id="ou_…">Name</at>` tag, so the person is really mentioned.
+
+- **A group or a DM:** the people are the members of that chat, loaded when you type the first `@` (every page, cached
+  while the popup is open). Names with a word that starts with what you typed come first. You are not in the list.
+- **A Base record comment:** a record has no chat, so the people are searched in Lark (`contact +search-user`) for the words
+  you typed, from 2 letters on. The comment is sent as an element list with a `mention_user` part for each chip.
+- An `@` inside a word or an address (`a@b.com`) or right after a line break does not open the list.
+- If a send fails, the text comes back into the box with its chips.
+
+## Attaching files
+
+The paperclip at the left of the box opens the macOS file dialog (several files at once); files can also be dropped on
+the popup. Each file shows as a chip under the box, with a ✕ to take it out. At most 5.
+
+- Lark takes one file per message, so a reply is sent as the text first and then one message per file: a picture
+  (`png jpg jpeg gif webp bmp ico tiff heic`) as an image, anything else as a file. Every message of the reply is a
+  reply to the same message, in the thread if "Balas di thread" is ticked. The messages after the first carry the same
+  idempotency key with a number, so a retry cannot post twice.
+- `lark-cli` takes a local file only as a path relative to its working directory, so each file is sent from its own folder.
+- Your line in the popup shows the text and one `📎 name` line per file, as "mengirim…" until Lark confirms.
+- If the text goes out and a file fails, the line of what did go out stays, the error shows, and only the files that
+  were not sent come back under the box.
+- A Base record comment cannot carry a file: the paperclip is not shown there. Lark's own size limits apply, and its
+  error is shown as it is. There is no paste of a picture from the clipboard: a mod can only read text from it.
+
 ## Palette commands
 
 `Inbox: open next unread` (opens its preview), `Inbox: mark all read`, `Inbox: snooze 1h` (first unread item) and `Inbox: sync now`.

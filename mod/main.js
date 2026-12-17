@@ -16,6 +16,9 @@ import { gitlabSource, fetchDiscussion } from "./gitlab.js";
 import { downloadImage, sweepImages } from "./img.js";
 import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark.js";
 import { replyMode, replyLabel, defaultInThread, sendReply } from "./reply.js";
+import { mentionQuery, filterMembers, toChatText, toCommentElements } from "./mention.js";
+import { memberMode, fetchMembers, searchPeople } from "./members.js";
+import { addAttachments, parsePicked, withAttachments } from "./attach.js";
 import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
 import { itemMenuProps, menuAt } from "./menu.js";
@@ -147,6 +150,11 @@ export default class Inbox extends View {
     this.replyStatus = null;
     this.pending = null;
     this.history = null;
+    this.keyFocus = cx.focus_handle(); // puts the reply box's wrapper on the keyboard path, for the keys of the name list
+    this.attachments = []; // files to send with the next message
+    this.mention = null; // {start, query, index} while an @name is being typed
+    this.members = null; // {state, list, error}: who can be mentioned (a chat's members, loaded at the first @)
+    this.found = { want: "", done: "", list: [], error: null }; // people found for the typed words (Base comments)
     this.images = {};
     this.scroll = ScrollHandle.new(); // the conversation opens at its newest message
     this.scrollToEnd = 0;
@@ -224,8 +232,129 @@ export default class Inbox extends View {
     const who = (snap.lines ?? []).filter((l) => !l.own).at(-1)?.who;
     const placeholder = it.kind === "base" ? "Tulis komentar di record ini…" : it.kind === "group" ? "Balas di grup ini…" : "Balas ke " + (who || "pengirim") + "…";
     this.input = InputState.new({ placeholder });
-    this.input.on("submit", (_e, cx) => this.submitReply(cx));
-    this.input.on("change", (_e, cx) => cx.notify());
+    // Enter picks the highlighted name while the list of names is open, otherwise it sends.
+    this.input.on("submit", (_e, cx) => {
+      const list = this.candidates();
+      if (this.mention && list.length) this.pickMention(list[Math.min(this.mention.index, list.length - 1)], cx);
+      else this.submitReply(cx);
+    });
+    this.input.on("change", (_e, cx) => { this.updateMention(cx); cx.notify(); });
+  }
+
+  /** Who the name being typed can be: the chat's members that match, or the people found for the typed words. */
+  candidates() {
+    if (!this.mention) return [];
+    if (this.replyMode === "comment") return this.found.done === this.mention.query ? this.found.list : [];
+    return filterMembers(this.members?.list ?? [], this.mention.query);
+  }
+
+  /** What the list of names shows: the people, which one is highlighted, or why there are none. */
+  mentionView() {
+    const items = this.candidates();
+    let hint = null;
+    if (this.replyMode === "comment") {
+      if (this.mention.query.trim().length < 2) hint = "Ketik minimal 2 huruf untuk mencari orang";
+      else if (this.found.done !== this.mention.query) hint = "Mencari…";
+      else if (this.found.error) hint = "Gagal mencari: " + cleanText(this.found.error, 80);
+      else if (!items.length) hint = "Tidak ada yang cocok";
+    } else if (!this.members || this.members.state === "loading") hint = "Memuat anggota…";
+    else if (this.members.state === "error") hint = "Gagal memuat anggota: " + cleanText(this.members.error, 80);
+    else if (!items.length) hint = "Tidak ada yang cocok";
+    return { items, index: Math.min(this.mention.index, Math.max(0, items.length - 1)), hint: items.length ? null : hint };
+  }
+
+  /** Looks at what is typed before the caret: is it an @name? Opens, updates or closes the list of names. */
+  updateMention(cx) {
+    const c = this.input.content();
+    const q = mentionQuery(c.text, this.input.selected_range().end, c.tokens);
+    if (!q || this.mentionClosedAt === q.start) {
+      if (!q) this.mentionClosedAt = -1;
+      this.mention = null;
+      return;
+    }
+    const same = this.mention && this.mention.start === q.start;
+    this.mention = { start: q.start, query: q.query, index: same && this.mention.query === q.query ? this.mention.index : 0 };
+    if (this.replyMode === "comment") this.search(q.query, cx);
+    else this.loadMembers(cx);
+  }
+
+  loadMembers(cx) {
+    if (this.members || memberMode(this.replyItem) !== "list") return;
+    this.members = { state: "loading", list: [] };
+    cx.spawn(async (cx) => {
+      const selfId = await getSelfId().catch(() => null);
+      const r = await fetchMembers(run_, this.replyItem, selfId);
+      this.members = r.error ? { state: "error", list: [], error: r.error } : { state: "ok", list: r.members };
+      cx.notify();
+    });
+  }
+
+  /** People matching the typed words; one search at a time, and the newest words win. */
+  search(query, cx) {
+    if (query.trim().length < 2) { this.found = { want: query, done: query, list: [], error: null }; return; }
+    this.found.want = query;
+    if (this.searching) return;
+    this.searching = true;
+    cx.spawn(async (cx) => {
+      try {
+        const selfId = await getSelfId().catch(() => null);
+        while (this.found.done !== this.found.want) {
+          const q = this.found.want;
+          const r = await searchPeople(run_, q, selfId);
+          this.found = { want: this.found.want, done: q, list: r.members ?? [], error: r.error ?? null };
+          if (this.found.want === q) break;
+        }
+      } finally {
+        this.searching = false;
+        cx.notify();
+      }
+    });
+  }
+
+  /** Puts the chosen person in the box as a chip in place of the "@ri" that was typed. */
+  pickMention(m, cx) {
+    if (!this.mention) return;
+    const caret = this.input.selected_range().end;
+    this.input.replace_range_with_token({ start: this.mention.start, end: caret }, { id: m.id, text: "@" + m.name });
+    this.input.replace(" "); // the caret is right after the chip: the next word starts after a space
+    this.mention = null;
+    this.mentionClosedAt = -1;
+    this.input.focus();
+    cx.notify();
+  }
+
+  /** Arrow keys, Tab and Escape while the list of names is open. */
+  onMentionKey(e, cx) {
+    if (!this.mention) return;
+    const list = this.candidates();
+    const k = e.keystroke;
+    if (k === "escape") { this.mentionClosedAt = this.mention.start; this.mention = null; cx.stop_propagation(); cx.notify(); return; }
+    if (!list.length) return;
+    if (k === "down" || k === "up") {
+      this.mention.index = (this.mention.index + (k === "down" ? 1 : list.length - 1)) % list.length;
+      cx.stop_propagation(); cx.notify();
+    } else if (k === "tab") {
+      this.pickMention(list[Math.min(this.mention.index, list.length - 1)], cx);
+      cx.stop_propagation();
+    }
+  }
+
+  /** The file dialog of macOS (there is no picker in the mod API); the files come back one path per line. */
+  pickFiles(cx) {
+    const script = ["tell me to activate", 'set fs to choose file with prompt "Pilih lampiran" with multiple selections allowed',
+      'set out to ""', "repeat with f in fs", "set out to out & POSIX path of f & linefeed", "end repeat", "return out"];
+    cx.spawn(async (cx) => {
+      const r = await run_("/usr/bin/osascript", script.flatMap((l) => ["-e", l]), { timeout: 600_000 }).catch(() => null);
+      if (r?.code === 0) this.addFiles(parsePicked(r.stdout));
+      cx.notify();
+    });
+  }
+
+  addFiles(paths) {
+    const r = addAttachments(this.attachments, paths);
+    this.attachments = r.list;
+    if (r.skipped.length) this.replyStatus = { kind: "error", text: `${r.skipped.length} file tidak ditambahkan (maksimal 5 lampiran, harus file biasa)` };
+    else if (this.replyStatus?.kind === "error") this.replyStatus = null;
   }
 
   /**
@@ -235,26 +364,38 @@ export default class Inbox extends View {
    */
   submitReply(cx) {
     if (!this.input) return;
-    const text = this.input.value().trim();
+    const content = this.input.content();
+    const text = content.text.trim();
+    const files = this.attachments;
     const it = this.replyItem;
-    if (!text || !it) return;
+    if ((!text && files.length === 0) || !it) return;
+    const comment = this.replyMode === "comment";
+    const chat = comment ? undefined : toChatText(content).trim();
     const inThread = this.inThread;
-    const draft = this.pending?.text === text && this.pending?.inThread === inThread ? this.pending : { text, inThread, key: "inbox-" + Math.random().toString(36).slice(2, 14) };
+    const sig = [chat ?? text, inThread, ...files.map((f) => f.path)].join("\u0000");
+    const draft = this.pending?.sig === sig ? this.pending : { sig, key: "inbox-" + Math.random().toString(36).slice(2, 14) };
     this.pending = null;
-    const mine = pendingLine(++this.outboxCount, text);
+    const mine = pendingLine(++this.outboxCount, withAttachments(text, files));
     this.outbox = [...this.outbox, mine];
     this.input.set_value("");
+    this.attachments = [];
+    this.mention = null;
     this.replyStatus = null;
     this.followEnd = true;
     this.scrollToEnd = 2;
     this.scrollAt = Date.now();
     cx.notify();
     cx.spawn(async (cx) => {
-      const r = await sendReply(run_, it, text, { inThread, key: draft.key });
+      const r = await sendReply(run_, it, text, {
+        inThread, key: draft.key, attachments: files, ...(comment ? { elements: toCommentElements(content) } : { chat }),
+      });
       if (r.error) {
-        this.outbox = drop(this.outbox, mine.id);
+        this.outbox = r.line ? settle(this.outbox, mine.id, r.line) : drop(this.outbox, mine.id);
         this.pending = draft;
-        if (this.input.value().trim() === "") this.input.set_value(text);
+        // Put back what did not go out, unless something new was typed meanwhile. A chip survives only when the whole text returns.
+        const back = r.unsent ?? { text, attachments: files };
+        if (this.input.value().trim() === "" && back.text) this.input.set_value(back.text === text ? content : back.text);
+        if (back.attachments.length) this.attachments = addAttachments(this.attachments, back.attachments.map((f) => f.path)).list;
         this.replyStatus = { kind: "error", text: r.error };
       } else {
         this.outbox = settle(this.outbox, mine.id, r.line);
@@ -306,7 +447,17 @@ export default class Inbox extends View {
       reply: this.replyMode && it ? {
         input: this.input,
         to: this.replyTo,
-        hasText: this.input.value().trim() !== "",
+        hasText: this.input.value().trim() !== "" || this.attachments.length > 0,
+        keyFocus: this.keyFocus,
+        mention: this.mention ? this.mentionView() : null,
+        attachments: this.attachments,
+        canAttach: this.replyMode === "chat",
+        canPick: window()?.platform === "macos",
+        pick: (m, cx) => this.pickMention(m, cx),
+        attach: (cx) => this.pickFiles(cx),
+        detach: (i) => { this.attachments = this.attachments.filter((_, k) => k !== i); },
+        drop: (paths, cx) => { if (this.replyMode === "chat") { this.addFiles(paths); cx.notify(); } },
+        onKey: (e, cx) => this.onMentionKey(e, cx),
         status: this.replyStatus,
         canThread: this.replyItem?.kind === "group",
         inThread: this.inThread,

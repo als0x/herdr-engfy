@@ -255,13 +255,48 @@ function chatLine(t, l, i, ctx) {
 }
 
 /** The reply box: an input with an enter icon as its suffix, plus what the send is doing. `r` comes from main.js. */
+/** The names that match what is typed after an "@": one row per person (the highlighted one is chosen by Enter or Tab). */
+function mentionList(t, m, pick) {
+  return v_flex().id("pv-mentions").gap(1).p(3).rounded(6).border(1).border_color(t.border).bg(t.raised)
+    .children(m.items.map((p, i) => h_flex().id("pv-m-" + i).h(26).px(8).items_center().gap(8).rounded(4).cursor_pointer()
+      .bg(i === m.index ? t.accent : t.raised)
+      .text_color(i === m.index ? t.accent_foreground : t.foreground)
+      .hover((s) => s.bg(i === m.index ? t.accent : t.hover))
+      .on_click((_e, cx) => { pick(p, cx); cx.notify(); })
+      .child(div().size(16).flex_none().rounded(8).bg(avatarColor(p.name)).flex().items_center().justify_center()
+        .text_size(9).font_semibold().text_color("#ffffff").child(centered(p.name.slice(0, 1).toUpperCase())))
+      .child(div().flex_1().min_w(0).truncate().text_size(12).child(p.name))))
+    .when(m.items.length === 0, (el) => el.child(div().px(8).py(5).text_size(11).text_color(t.muted).child(m.hint ?? "")));
+}
+
+/** Files waiting to be sent with the next message, each with a button to take it out again. */
+function attachmentRow(t, r) {
+  return h_flex().gap(6).flex_wrap()
+    .children(r.attachments.map((a, i) => h_flex().id("pv-att-" + i).h(24).pl(8).pr(4).gap(6).items_center().rounded(5).border(1).border_color(t.border).bg(t.surface)
+      .child(div().text_size(11).child(a.kind === "image" ? "🖼" : "📎"))
+      .child(div().max_w(220).truncate().text_size(11).text_color(t.foreground).child(a.name))
+      .child(div().id("pv-att-x-" + i).size(16).flex_none().flex().items_center().justify_center().rounded(4).cursor_pointer()
+        .text_size(11).text_color(t.muted).hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => { r.detach(i); cx.notify(); })
+        .child(centered("✕")))));
+}
+
 function composer(t, r) {
   const status = r.status;
   const color = status?.kind === "error" ? t.blocked : status?.kind === "sent" ? t.done : t.muted;
   return v_flex().gap(5).flex_none()
+    .track_focus(r.keyFocus)
+    .on_key_down((e, cx) => r.onKey(e, cx))
     .child(div().text_size(11).text_color(t.muted).truncate().child((r.to?.startsWith("Record:") ? "Komentar ke " : "Membalas ") + r.to))
-    .child(h_flex().h(32).pl(10).pr(4).items_center().gap(6).rounded(6).border(1).border_color(t.border).bg(t.raised)
-      .child(Input.new(r.input).flex_1().min_w(0).h_full().text_size(12).text_color(t.foreground))
+    .when(Boolean(r.mention), (el) => el.child(mentionList(t, r.mention, r.pick)))
+    .when(r.attachments.length > 0, (el) => el.child(attachmentRow(t, r)))
+    .child(h_flex().h(32).pl(4).pr(4).items_center().gap(4).rounded(6).border(1).border_color(t.border).bg(t.raised)
+      .when(r.canAttach && r.canPick, (el) => el.child(
+        div().id("pv-attach").size(26).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
+          .text_size(14).text_color(t.muted).hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => { r.attach(cx); cx.notify(); })
+          .child(centered("📎"))))
+      .child(Input.new(r.input).flex_1().min_w(0).h_full().pl(6).text_size(12).text_color(t.foreground))
       .child(div().id("pv-send").size(26).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
         .text_color(r.hasText && status?.kind !== "sending" ? t.accent : t.dim)
         .hover((s) => s.bg(t.hover))
@@ -295,6 +330,8 @@ export function previewView(ctx) {
   }
   const hasLines = Boolean(it.lines?.length);
   return v_flex().size_full().p(18).gap(12)
+    // Files dropped anywhere on the popup become attachments of the reply.
+    .when(Boolean(ctx.reply?.canAttach), (el) => el.on_drop((e, cx) => ctx.reply.drop(e.paths, cx)))
     .child(h_flex().gap(8).items_center().text_size(11)
       .child(div().font_semibold().text_color(t.accent).child(it.source === "gitlab" ? "GitLab" : "Lark"))
       .child(div().flex_1().truncate().text_color(t.muted).child(kindLabel(it.kind)))
