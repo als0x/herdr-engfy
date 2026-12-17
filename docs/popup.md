@@ -57,8 +57,8 @@ back to the shell. `glab` still goes through the shell (it needs the token from 
 
 A thread takes three calls: the replies (`+threads-messages-list`), the id of the message it started from (raw API,
 `root_id`) and that message (`+messages-mget --no-reactions`). The first two start together and the third as soon as the
-id is known, and the popup shows the replies after the first one ("Memuat pesan awal thread…" on top until the
-starting message arrives). About 0.45 s to the first screen and 1.1 s to the full thread in a bare environment. Each
+id is known. The popup shows the whole thread in one go, about 1.1 s in a bare environment: showing the replies first
+and the starting message later made the popup change twice, and the second time pushed everything down. Each
 popup writes how long its steps took (names and milliseconds only) to `inbox.trace` in `shared.json`.
 
 ## Links in messages
@@ -78,8 +78,7 @@ The table is in `mod/text.js`.
 ## While it loads
 
 A turning spinner with what is being loaded, and three message-shaped placeholders that pulse, show until the first
-messages arrive. A thread shows its replies first, with a spinner row ("Memuat pesan awal thread…") on top until the
-starting message is there. A message you just sent shows a spinner and "mengirim…" until Lark confirms it. The
+messages arrive, and the conversation then appears at once, scrolled to the newest message. A message you just sent shows a spinner and "mengirim…" until Lark confirms it. The
 animation runs natively (`frames` and `loop` of the UI kit), so it costs no render per frame.
 
 ## Code blocks

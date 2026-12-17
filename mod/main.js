@@ -40,6 +40,7 @@ const getState = () => {
 const putState = (s) => setShared(STATE_KEY, s);
 const STATUS_KEY = "inbox.status";
 const TRACE_KEY = "inbox.trace";
+const SCROLL_SETTLE_MS = 800;
 const timedStep = async (trace, name, fn) => {
   const t = Date.now();
   try {
@@ -149,6 +150,7 @@ export default class Inbox extends View {
     this.images = {};
     this.scroll = ScrollHandle.new(); // the conversation opens at its newest message
     this.scrollToEnd = 0;
+    this.scrollAt = 0;
     // The mod a message's menu icon opens (config.json `item_menu`). Empty: no icon, nothing changes.
     this.itemMenu = "";
     cx.spawn(async (cx) => {
@@ -172,6 +174,7 @@ export default class Inbox extends View {
         }
         this.history = r.error ? { state: "error", error: r.error } : { state: "ok", lines: r.lines, thread: true };
         this.scrollToEnd = 2;
+        this.scrollAt = Date.now();
         setShared(TRACE_KEY, { at: Date.now(), item: it.id, total: Date.now() - t0, steps: trace });
         cx.notify();
       });
@@ -185,16 +188,9 @@ export default class Inbox extends View {
       let r;
       try {
         const selfId = await timedStep(trace, "self", () => getSelfId());
-        r = await fetchHistory(run_, it, selfId, {
-          trace,
-          // A thread's replies arrive first; its starting message follows. Show what there is at once.
-          onPartial: (p) => {
-            this.history = { state: "ok", lines: p.lines, thread: p.thread, rootPending: true };
-            this.scrollToEnd = 2;
-            this.enableReply(it, p.lines);
-            cx.notify();
-          },
-        });
+        // One render when the whole conversation is there: showing a thread's replies first and its starting message
+        // later made the popup change twice, and the second time moved everything down.
+        r = await fetchHistory(run_, it, selfId, { trace });
       } catch (e) {
         r = { error: String(e?.message ?? e) };
       }
@@ -204,6 +200,7 @@ export default class Inbox extends View {
       } else {
         this.history = { state: "ok", lines: r.lines, thread: Boolean(r.thread) };
         this.scrollToEnd = 2;
+        this.scrollAt = Date.now();
         this.enableReply(it, r.lines);
       }
       // Step durations, for finding out why a popup is slow: no text, only names and milliseconds.
@@ -250,6 +247,7 @@ export default class Inbox extends View {
     this.replyStatus = null;
     this.followEnd = true;
     this.scrollToEnd = 2;
+    this.scrollAt = Date.now();
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await sendReply(run_, it, text, { inThread, key: draft.key });
@@ -285,10 +283,13 @@ export default class Inbox extends View {
     const dismiss = () => closeOverlay(this.overlayId);
     const h = this.history;
     const all = h?.state === "ok" ? [...(h.lines ?? []), ...this.outbox] : [];
+    // The second scroll request is for the layout to settle; a render much later (a poll, a clock tick) must not move
+    // the conversation the reader has scrolled by then.
+    if (this.scrollToEnd && Date.now() - this.scrollAt > SCROLL_SETTLE_MS) this.scrollToEnd = 0;
     if (this.scrollToEnd && all.length) {
       const hl = this.followEnd ? -1 : all.findIndex((l) => l.hl);
       // the message that made the item, else (and after I send) the footer after the lines; plus the "loading the first message" row
-      this.scroll.scroll_to_item((hl >= 0 ? hl : all.length) + (h.rootPending ? 1 : 0));
+      this.scroll.scroll_to_item(hl >= 0 ? hl : all.length);
       this.scrollToEnd--; // twice: the first request can land before every bubble has its height
     }
     const shown = it && h?.state === "ok" ? { ...it, lines: all } : it;
@@ -298,7 +299,6 @@ export default class Inbox extends View {
       item: shown,
       loading: h?.state === "loading",
       thread: h?.state === "ok" && Boolean(h.thread),
-      rootPending: h?.state === "ok" && Boolean(h.rootPending),
       images: this.images ?? {},
       scroll: this.scroll,
       loadError: h?.state === "error" ? h.error : null,

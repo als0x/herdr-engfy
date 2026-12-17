@@ -305,7 +305,6 @@ export function previewView(ctx) {
       v_flex().id("preview-body").flex_1().min_h(0).overflow_y_scrollbar().when(Boolean(ctx.scroll), (el) => el.track_scroll(ctx.scroll)).rounded(8).bg(t.raised).p(12).gap(10)
         .when(Boolean(ctx.loading), (el) => el.child(loadingBlock(t, it.source === "gitlab" ? "Memuat komentar dari GitLab…" : "Memuat percakapan dari Lark…")))
         .when(Boolean(ctx.loadError), (el) => el.child(div().text_size(11).text_color(t.blocked).child("Gagal memuat: " + cleanText(ctx.loadError, 160) + ". Tidak ada salinan tersimpan; Open membuka sumbernya.")))
-        .when(Boolean(ctx.rootPending), (el) => el.child(h_flex().gap(6).items_center().text_size(11).text_color(t.muted).loop("opacity", { from: 0.45, to: 1, period: 900 }).child(spinner(t)).child(div().child("Memuat pesan awal thread…"))))
         .when(hasLines, (el) => el.children(it.lines.map((l, i) => chatLine(t, l, i, ctx))))
         .when(hasLines, (el) => el.child(div().text_size(11).text_color(t.muted).child(linesNote(it, ctx.thread))))
         .when(!hasLines && !ctx.loading && !ctx.loadError, (el) =>
