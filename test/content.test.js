@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseMessage, MAX_BODY } from "../mod/content.js";
+import { parseMessage, MAX_BODY, looseCardTitle } from "../mod/content.js";
 import { cardText } from "../mod/lark.js";
 
 const m = (msg_type, content) => ({ msg_type, content });
@@ -88,4 +88,31 @@ test("a comment or mention with no name, and a mention later in the text, are st
   const body = "[Move invoice](https://t.larksuite.com/record/abc)";
   assert.equal(cardText(`<card>@ou_f3c7306aad1dd50d2413 在记录 ${body} 中新增了一条评论：ya @Dimas(ou_y2) cek</card>`), "Someone commented on Move invoice: ya Dimas cek");
   assert.equal(cardText(`<card>@ou_f3c7306aad1dd50d2413 在记录 ${body} 的评论中提及了你：tolong</card>`), "Someone mentioned you in a comment on Move invoice: tolong");
+});
+
+const TASK = "[\\[MSite\\] Handle Egift](https://applink.larksuite.com/client/todo/detail?guid=1)";
+
+test("Lark Task cards (Tasks Assistant): a new comment, a reply to someone's comment and being added as follower are English", () => {
+  const comment = parseMessage(m("interactive", `<card title="Comment added">\n@Eka Putra(ou_x1) 在 ${TASK} 中添加了一条评论：\n@Jihan(ou_x2) bisa cek flow nya\n</card>`));
+  assert.equal(comment.card.md, "Eka Putra commented on [MSite] Handle Egift: Jihan bisa cek flow nya");
+  const reply = parseMessage(m("interactive", `<card title="Comment reply">\n@Jihan Qurrotul 'Aini(ou_x2) 在 ${TASK} 中回复了 @Eka Putra(ou_x1) 的评论： @Eka Putra(ou_x1) oke siap\n</card>`));
+  assert.equal(reply.card.md, "Jihan Qurrotul 'Aini replied to Eka Putra's comment on [MSite] Handle Egift: Eka Putra oke siap");
+  const follow = parseMessage(m("interactive", `<card title="Subscriber changed">\n@Jihan(ou_x2) 将你添加为关注人：${TASK}\n</card>`));
+  assert.equal(follow.card.md, "Jihan added you as a follower: [MSite] Handle Egift");
+});
+
+test("Lark Task cards in a one-line title have no Chinese either, with or without a name for the author", () => {
+  assert.equal(cardText(`<card title="Comment added">\n@Eka(ou_x1) 在 ${TASK} 中添加了一条评论：\nbisa\n</card>`), "Eka commented on [MSite] Handle Egift: bisa");
+  assert.equal(cardText(`<card>@ou_f3c7306aad1dd50d2413 在 ${TASK} 中回复了 @ou_aa11 的评论： ya</card>`), "Someone replied to Someone's comment on [MSite] Handle Egift: ya");
+});
+
+test("looseCardTitle: a title stored before the translation (links already cut to their text) is translated too", () => {
+  assert.equal(looseCardTitle("Tasks Assistant: Eka Putra 在 [MSite] Handle Egift Physical Swap to Point Exc... 中添加了一条评论： Jihan Qur…"),
+    "Tasks Assistant: Eka Putra commented on [MSite] Handle Egift Physical Swap to Point Exc...: Jihan Qur…");
+  assert.equal(looseCardTitle("Bot: Jihan 在 Show Redemption 中回复了 Devi 的评论： oke"), "Bot: Jihan replied to Devi's comment on Show Redemption: oke");
+  assert.equal(looseCardTitle("Bot: Jihan 将你添加为关注人：Show Redemption"), "Bot: Jihan added you as a follower: Show Redemption");
+  assert.equal(looseCardTitle("Bot: Rina 在记录 Move invoice 的评论中提及了你： cek"), "Bot: Rina mentioned you in a comment on Move invoice: cek");
+  assert.equal(looseCardTitle("Bot: Rina 在记录 Move invoice 中新增了一条评论：ya"), "Bot: Rina commented on Move invoice: ya");
+  assert.equal(looseCardTitle("Bot: Rina 回复了记录 Move invoice 中的评论：oke"), "Bot: Rina replied to a comment on Move invoice: oke");
+  assert.equal(looseCardTitle("Rina: halo, apa kabar"), "Rina: halo, apa kabar");
 });

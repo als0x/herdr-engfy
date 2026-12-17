@@ -12,6 +12,11 @@ const WHO = "^@?(?:([^()\\n]+?)\\(ou_[A-Za-z0-9]+\\)|ou_[A-Za-z0-9]+)\\s*";
 const MENTION = new RegExp(WHO + "在记录\\s*" + LINK + "\\s*的评论中提及了你[：:]\\s*");
 const COMMENT = new RegExp(WHO + "在记录\\s*" + LINK + "\\s*中新增了一条评论[：:]\\s*");
 const REPLY = new RegExp(WHO + "回复了记录\\s*" + LINK + "\\s*中的评论[：:]\\s*");
+// Lark Tasks (the "Tasks Assistant" bot): a comment on a task, a reply to someone's comment, being added as a follower.
+const WHOM = "@?(?:([^()\\n]+?)\\(ou_[A-Za-z0-9]+\\)|ou_[A-Za-z0-9]+)";
+const TASK_COMMENT = new RegExp(WHO + "在\\s*" + LINK + "\\s*中添加了一条评论[：:]\\s*");
+const TASK_REPLY = new RegExp(WHO + "在\\s*" + LINK + "\\s*中回复了\\s*" + WHOM + "\\s*的评论[：:]\\s*");
+const TASK_FOLLOW = new RegExp(WHO + "将你添加为关注人[：:]\\s*" + LINK);
 const ACTION = "\\[(?:回复|查看评论)\\]\\([^)]*\\)";
 const ACTIONS_LINE = new RegExp("\\n?" + ACTION + "(?:\\s*" + ACTION + ")*\\s*$");
 const CARD_TITLES = { 评论提及: "Comment mention", 新增评论: "New comment", 新增回复: "New reply" };
@@ -24,6 +29,9 @@ export function cardMd(content, keepLinks) {
   t = t.replace(MENTION, (_m, who, rec) => `${who ?? "Someone"} mentioned you in a comment on ${unescapeLink(rec)}: `);
   t = t.replace(COMMENT, (_m, who, rec) => `${who ?? "Someone"} commented on ${unescapeLink(rec)}: `);
   t = t.replace(REPLY, (_m, who, rec) => `${who ?? "Someone"} replied to a comment on ${unescapeLink(rec)}: `);
+  t = t.replace(TASK_COMMENT, (_m, who, rec) => `${who ?? "Someone"} commented on ${unescapeLink(rec)}: `);
+  t = t.replace(TASK_REPLY, (_m, who, rec, whom) => `${who ?? "Someone"} replied to ${whom ?? "Someone"}'s comment on ${unescapeLink(rec)}: `);
+  t = t.replace(TASK_FOLLOW, (_m, who, rec) => `${who ?? "Someone"} added you as a follower: ${unescapeLink(rec)}`);
   // The "Reply / View comment" buttons are links: kept (in English) for the popup, dropped for a one-line title.
   t = keepLinks ? t.replace(/\[回复\]\(/g, "[Reply](").replace(/\[查看评论\]\(/g, "[View comment](") : t.replace(ACTIONS_LINE, "");
   t = t.replace(/@([^()\n]+?)\(ou_[A-Za-z0-9]+\)/g, "$1");
@@ -66,3 +74,16 @@ export function parseMessage(m) {
   const text = tidy(html(content.replace(IMG, "").replace(MARKER_ALL, "")));
   return { ...(text ? { text } : {}), ...(images.length ? { images } : {}), ...(marker ? { file: { kind: MARKED[marker[1]], name: "" } } : {}) };
 }
+
+// The same sentences in a title that was stored before they were translated: its link is already cut to the link's text.
+const LOOSE = [
+  [/ 在记录 (.+?) 的评论中提及了你[：:]\s*/, " mentioned you in a comment on $1: "],
+  [/ 在记录 (.+?) 中新增了一条评论[：:]\s*/, " commented on $1: "],
+  [/ 回复了记录 (.+?) 中的评论[：:]\s*/, " replied to a comment on $1: "],
+  [/ 在 (.+?) 中添加了一条评论[：:]\s*/, " commented on $1: "],
+  [/ 在 (.+?) 中回复了 (.+?) 的评论[：:]\s*/, " replied to $2's comment on $1: "],
+  [/ 将你添加为关注人[：:]\s*/, " added you as a follower: "],
+];
+
+/** A stored one-line title with the Chinese sentences of Lark's Base and Task cards in English. */
+export const looseCardTitle = (title) => LOOSE.reduce((t, [re, to]) => t.replace(re, to), String(title ?? ""));

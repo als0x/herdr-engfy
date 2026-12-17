@@ -129,3 +129,7 @@ test("splitFences keeps inline backticks in prose and treats ```code on one line
     { code: false, text: "a" }, { code: true, text: "echo hi", lang: "" }, { code: false, text: "b" },
   ]);
 });
+
+test("emojify: the placeholders Lark puts for a picture, a file, a video or a voice message are words, not [emoji]", () => {
+  assert.equal(emojify("lihat [图片] ini, ada [文件] dan [视频] serta [语音]"), "lihat [gambar] ini, ada [file] dan [video] serta [suara]");
+});

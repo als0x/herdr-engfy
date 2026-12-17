@@ -94,8 +94,13 @@ Lark's Base cards are written in Chinese. The mod shows their three kinds in Eng
 a mention (`评论提及`, "… mentioned you in a comment on …"), a new comment (`新增评论`, "… commented on …") and a new
 reply (`新增回复`, "… replied to a comment on …"; Lark sometimes has no name for the author, then it says "Someone"). The
 card titles become "Comment mention", "New comment" and "New reply", and the two buttons at the bottom become
-"Reply" and "View comment" (links in the popup, left out of the one-line title). Any other Chinese text in a card is
-shown as it is.
+"Reply" and "View comment" (links in the popup, left out of the one-line title).
+
+The "Tasks Assistant" bot (Lark Tasks) writes three more: a comment on a task ("… commented on <task>: …"), a reply
+("… replied to <name>'s comment on <task>: …") and being added as a follower ("… added you as a follower: <task>"). The
+placeholders `[图片]`, `[文件]`, `[视频]` and `[语音]` are shown as `[gambar]`, `[file]`, `[video]` and `[suara]`. A title
+stored before these translations existed is translated when it is loaded. Any other Chinese text in a card is shown as
+it is.
 
 A title in the list, the popup header and a toast shows Markdown as plain words: `**bold**`, `_italic_`, `~~strike~~`,
 backticks, headings, quote marks and backslash escapes are dropped, a link shows its words and a picture shows
