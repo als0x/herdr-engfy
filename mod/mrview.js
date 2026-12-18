@@ -7,14 +7,13 @@ import { clock } from "./format.js";
 const GREEN = "#4cc38a";
 const RED = "#ef6b6b";
 const AMBER = "#e5c07b";
-const ADD_BG = "#4cc38a24";
-const DEL_BG = "#ef6b6b26";
-const HUNK_BG = "#7c8cf51f";
+const ADD_BG = "#4cc38a21";
+const DEL_BG = "#ef6b6b24";
+const HUNK_BG = "#1d2236";
 const MONO = "Menlo";
 
 const GLYPH = { ok: "✓", warn: "!", fail: "✕", wait: "○", manual: "▶", skip: "⊘" };
 const statusColor = (t, kind) => ({ ok: GREEN, warn: AMBER, fail: RED, run: t.accent }[kind] ?? t.muted);
-const KIND_COLOR = (t) => ({ M: t.accent, A: GREEN, D: RED, R: AMBER });
 
 /** A status as a small mark: a spinner while running, a glyph otherwise. */
 const statusIcon = (t, kind) => (kind === "run"
@@ -72,60 +71,68 @@ export function mrBody(t, mr) {
   return mr.tab === "changes" ? changesBody(t, mr) : ciBody(t, mr);
 }
 
-// ---- Changes: the files on the left, one file's diff on the right ----
+// ---- Changes: the files on the left, one file's diff on the right (the "wide popup" board of the design) ----
+
+// The kind badge of a file row: [background, ink].
+const kindBadge = (t, kind) => ({ M: ["#2a2f4a", "#9db0ff"], A: ["#1f3a2e", GREEN], D: ["#3d2326", RED], R: ["#3d3523", AMBER] }[kind] ?? [t.hover, t.muted]);
 
 function fileRow(t, f, i, mr) {
-  const kc = KIND_COLOR(t);
-  return h_flex().id("mr-f-" + i).h(28).px(8).gap(6).items_center().rounded(6).cursor_pointer().flex_none()
-    .bg(f.selected ? t.hover : t.raised).hover((s) => s.bg(t.hover)).text_size(12)
+  const [kbg, kfg] = kindBadge(t, f.kind);
+  return h_flex().id("mr-f-" + i).px(12).py(8).gap(8).items_center().rounded(7).cursor_pointer().flex_none()
+    .when(f.selected, (el) => el.bg(t.selected ?? t.hover)).hover((s) => s.bg(t.hover)).text_size(12.5)
     .on_click((_e, cx) => { mr.selectFile(f.path); cx.notify(); })
-    .child(div().size(16).flex_none().rounded(4).flex().items_center().justify_center().bg(t.border).text_size(10).text_color(kc[f.kind] ?? t.muted).child(f.kind))
-    .child(div().flex_1().min_w(0).truncate().font_family(MONO).text_size(11).text_color(f.selected ? t.foreground : t.muted).child(f.base))
+    .child(div().size(18).flex_none().rounded(5).flex().items_center().justify_center().bg(kbg).font_family(MONO).text_size(11).text_color(kfg).child(f.kind))
+    .child(div().flex_1().min_w(0).truncate().font_family(MONO).text_size(12).text_color(t.foreground).child(f.base))
     .child(div().flex_none().text_size(11).font_family(MONO).text_color(GREEN).child("+" + f.adds))
     .child(div().flex_none().text_size(11).font_family(MONO).text_color(RED).child("−" + f.dels));
 }
 
-const numCell = (t, n) => h_flex().w(44).flex_none().justify_end().pr(8).text_color(t.muted).child(n == null ? "" : String(n));
+const numCell = (t, n) => div().w(44).flex_none().pr(8).flex().justify_end().text_color(t.muted).child(n == null ? "" : String(n));
 
 function diffRow(t, row, i, marked) {
   const bg = row.t === "a" ? ADD_BG : row.t === "d" ? DEL_BG : row.t === "h" ? HUNK_BG : null;
   const sign = row.t === "a" ? "+" : row.t === "d" ? "−" : "";
-  return h_flex().id("mr-r-" + i).w_full().items_start().font_family(MONO).text_size(11).line_height("17px")
+  return h_flex().id("mr-r-" + i).w_full().items_start().font_family(MONO).text_size(12).line_height("20px")
     .when(Boolean(bg), (el) => el.bg(bg))
     .when(marked, (el) => el.border_l(3).border_color(AMBER))
     .child(numCell(t, row.o)).child(numCell(t, row.n))
-    .child(div().w(14).flex_none().text_color(row.t === "a" ? GREEN : RED).child(sign))
-    .child(div().flex_1().min_w(0).pr(8).text_color(row.t === "h" ? t.accent : t.foreground).child(row.text));
+    .child(div().w(20).flex_none().text_center().text_color(row.t === "a" ? GREEN : RED).child(sign))
+    .child(div().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().text_color(row.t === "h" ? "#9db0ff" : t.foreground).child(row.text));
 }
 
+// An inline comment sits under its row, in line with the code (past the two number columns).
 function commentBlock(t, l, key, mr) {
-  return v_flex().ml(96).mr(10).my(4).px(10).py(6).gap(2).rounded(8).bg(t.surface).border(1).border_color(t.border)
-    .child(div().text_size(11).text_color(t.muted).child((l.who || "—") + " · " + clock(l.time)))
-    .child(TextView.markdown("mr-cm-" + key, l.md ?? "").selectable(true).raw_html(false).text_size(12).text_color(t.foreground)
+  return v_flex().ml(116).mr(16).mt(4).mb(8).max_w(520).px(10).py(8).gap(2).rounded(9).bg(t.raised).border(1).border_color(t.border)
+    .child(div().text_size(11.5).text_color(t.muted).child((l.who || "—") + " · " + clock(l.time)))
+    .child(TextView.markdown("mr-cm-" + key, l.md ?? "").selectable(true).raw_html(false).text_size(12.5).text_color(t.foreground)
       .on_link_click((url, cx) => { mr.openUrl(url); cx.notify(); }));
 }
 
 function changesBody(t, mr) {
   const c = mr.changes;
-  if (!c || c.state === "loading") return v_flex().flex_1().min_h(0).rounded(8).bg(t.raised).p(12).child(loadingBlock(t, "Loading the changes from GitLab…"));
-  if (c.state === "error") return v_flex().flex_1().min_h(0).rounded(8).bg(t.raised).p(12).child(errorBlock(t, "Could not load: " + c.error, c.diffsUrl, mr));
+  const panel = () => v_flex().flex_1().min_h(0).rounded(10).border(1).border_color(t.border).overflow_hidden();
+  if (!c || c.state === "loading") return panel().p(12).child(loadingBlock(t, "Loading the changes from GitLab…"));
+  if (c.state === "error") return panel().p(12).child(errorBlock(t, "Could not load: " + c.error, c.diffsUrl, mr));
   const cur = c.current;
-  const left = v_flex().w(280).flex_none().min_h(0).gap(6)
-    .child(div().text_size(12).text_color(t.muted).child(`${c.summary.files} files · +${c.summary.adds} −${c.summary.dels}`))
+  const left = v_flex().w(290).flex_none().min_h(0).border_r(1).border_color(t.border).px(8).py(10).gap(2)
+    .child(h_flex().gap(4).px(10).pb(8).text_size(12).text_color(t.foreground)
+      .child(div().child(`${c.summary.files} ${c.summary.files === 1 ? "file" : "files"} ·`))
+      .child(div().text_color(GREEN).child("+" + c.summary.adds))
+      .child(div().text_color(RED).child("−" + c.summary.dels)))
     .child(v_flex().id("mr-files").flex_1().min_h(0).overflow_y_scrollbar().gap(2).children(c.files.map((f, i) => fileRow(t, f, i, mr))))
-    .when(c.more, (el) => el.child(div().text_size(11).text_color(t.muted).child("More files on GitLab.")))
-    .when(c.more && Boolean(c.diffsUrl), (el) => el.child(small(t, "mr-more-files", "Open on GitLab", () => mr.openUrl(c.diffsUrl))));
+    .when(c.more, (el) => el.child(div().px(10).pt(6).text_size(11).text_color(t.muted).child("More files on GitLab.")))
+    .when(c.more && Boolean(c.diffsUrl), (el) => el.child(h_flex().px(10).pt(4).child(small(t, "mr-more-files", "Open on GitLab", () => mr.openUrl(c.diffsUrl)))));
   const right = !cur
     ? v_flex().flex_1().min_w(0).items_center().justify_center().text_size(12).text_color(t.muted).child("No files changed.")
-    : v_flex().flex_1().min_w(0).min_h(0).gap(6)
-      .child(h_flex().gap(8).items_center().flex_none().text_size(12)
-        .child(div().truncate().font_family(MONO).child(div().text_color(t.muted).child(cur.dir)))
-        .child(div().flex_none().font_family(MONO).font_semibold().child(cur.base))
+    : v_flex().flex_1().min_w(0).min_h(0)
+      .child(h_flex().flex_none().px(14).py(9).gap(10).items_center().border_b(1).border_color(t.border).bg(t.chrome ?? t.surface)
+        .child(div().flex_none().font_family(MONO).text_size(12).text_color(t.muted).child(cur.dir))
+        .child(div().flex_none().font_family(MONO).text_size(12).font_semibold().child(cur.base))
         .when(cur.kind === "R", (el) => el.child(div().flex_none().text_size(11).text_color(AMBER).child("renamed from " + cur.oldPath)))
-        .when(cur.mode, (el) => el.child(div().flex_none().text_size(11).text_color(AMBER).child("mode changed")))
+        .when(Boolean(cur.mode), (el) => el.child(div().flex_none().text_size(11).text_color(AMBER).child("mode changed")))
         .child(div().flex_1())
-        .when(cur.commentCount > 0, (el) => el.child(div().flex_none().text_size(11).text_color(AMBER).child(cur.commentCount + (cur.commentCount === 1 ? " comment" : " comments")))))
-      .child(v_flex().id("mr-diff").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(mr.scroll).rounded(8).bg(t.raised).py(4)
+        .when(cur.commentCount > 0, (el) => el.child(div().flex_none().text_size(11.5).text_color(AMBER).child(cur.commentCount + (cur.commentCount === 1 ? " comment" : " comments")))))
+      .child(v_flex().id("mr-diff").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(mr.scroll).bg(t.background).py(4)
         .when(cur.state === "large", (el) => el.child(v_flex().p(12).gap(8).items_start()
           .child(div().text_size(12).text_color(t.muted).child("This diff is too large to show here."))
           .when(Boolean(c.diffsUrl), (b) => b.child(small(t, "mr-large-open", "Open on GitLab", () => mr.openUrl(c.diffsUrl))))))
@@ -137,7 +144,7 @@ function changesBody(t, mr) {
         ]))
         .when(cur.hidden > 0, (el) => el.child(h_flex().p(8).child(small(t, "mr-show-more", `Show ${Math.min(300, cur.hidden)} more rows`, (cx) => mr.showMore(cur.path)))))
         .when(cur.cut > 0, (el) => el.child(div().px(12).py(6).text_size(11).text_color(t.muted).child(`${cur.cut} more rows are not loaded. Open the file on GitLab to see them.`))));
-  return h_flex().flex_1().min_h(0).gap(10).items_stretch().child(left).child(right);
+  return panel().child(h_flex().flex_1().min_h(0).items_stretch().child(left).child(right));
 }
 
 // ---- Pipeline ----
