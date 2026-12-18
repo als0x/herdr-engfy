@@ -71,7 +71,7 @@ function footer(t, ctx) {
     ...Object.entries(f.errors).map(([k, v]) => k + ": " + cleanText(v, 80)),
   ];
   return v_flex().flex_none().px(12).py(7).gap(2).border_t(1).border_color(t.border).text_size(11).text_color(t.muted)
-    .child(h_flex().justify_between().child(div().child(synced)).child(div().child("polling " + f.intervalSeconds + " dtk")))
+    .child(h_flex().justify_between().child(div().child(synced)).child(div().child("polling " + f.intervalSeconds + " s")))
     .children(notes.map((n) => div().truncate().text_color(t.blocked).child(n)));
 }
 

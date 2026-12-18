@@ -225,3 +225,31 @@ test("fetchDiscussion refuses a reference that is not plain ids", async () => {
   }
   assert.equal(called, false);
 });
+
+const pos = (over = {}) => ({ position_type: "text", new_path: "src/a.js", old_path: "src/a.js", new_line: 21, old_line: null, head_sha: "h1", ...over });
+
+test("fetchDiscussion: a top-level diff comment says where in the diff it is; replies and plain notes do not", async () => {
+  const { exec } = world([
+    disc(1, note(1, "plain", hour(1))),
+    disc(2, note(2, "on a line", hour(2), { position: pos() }), note(3, "reply", hour(2, 5), { position: pos() })),
+    disc(3, note(4, "on an old line", hour(3), { position: pos({ new_line: null, old_line: 7 }) })),
+    disc(4, note(5, "on the file", hour(4), { position: pos({ new_line: null, old_line: null }) })),
+  ]);
+  const r = await fetchDiscussion(exec, CFG, REF);
+  const at = (id) => r.lines.find((l) => l.id === String(id)).at;
+  assert.equal("at" in r.lines.find((l) => l.id === "1"), false);
+  assert.deepEqual(at(2), { path: "src/a.js", line: 21, side: "new", sha: "h1" });
+  assert.equal("at" in r.lines.find((l) => l.id === "3"), false);
+  assert.deepEqual(at(4), { path: "src/a.js", line: 7, side: "old", sha: "h1" });
+  assert.deepEqual(at(5), { path: "src/a.js", line: null, side: "new", sha: "h1" });
+});
+
+test("fetchDiscussion returns what the Conversation tab needs of the merge request: its page, newest commit and pipeline", async () => {
+  const mr = { ...ITEM, web_url: "https://gl.example/g/p/-/merge_requests/471", diff_refs: { head_sha: "h1" }, head_pipeline: { id: 5, project_id: 2, status: "failed", web_url: "https://gl.example/g/p/-/pipelines/5" } };
+  const r = await fetchDiscussion(world([], { item: mr }).exec, CFG, REF);
+  assert.deepEqual(r.mr, { webUrl: "https://gl.example/g/p/-/merge_requests/471", headSha: "h1", pipeline: { status: "failed", webUrl: "https://gl.example/g/p/-/pipelines/5" } });
+  const bare = await fetchDiscussion(world([], { item: ITEM }).exec, CFG, REF);
+  assert.deepEqual(bare.mr, { webUrl: null, headSha: null, pipeline: null });
+  const issue = await fetchDiscussion(world([], { item: ITEM }).exec, CFG, { ...REF, kind: "issues" });
+  assert.equal("mr" in issue, false);
+});

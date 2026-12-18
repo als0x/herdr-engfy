@@ -31,7 +31,7 @@ error and nothing else, because there is no stored copy to fall back to. State s
   Links open in the browser (http/https only). Text is selectable. If the MR or issue cannot be read the comments still
   show; if the comments cannot be read the popup shows the error.
 - **Lark, a message in a thread:** only that thread, like Slack: the message the thread started from on top, a
-  "N balasan" rule, then the replies indented behind a rail, newest 30 replies read, at most 20 shown. Everything is
+  "N replies" rule, then the replies indented behind a rail, newest 30 replies read, at most 20 shown. Everything is
   left-aligned, yours included ("You"). The message that made the item has a yellow ring and the list opens scrolled to
   it. The thread is the one the item's stored link points at (`lark-cli im +threads-messages-list`, which lists only the
   replies). The starting message comes from `root_id`, which only the raw API gives (`lark-cli api GET

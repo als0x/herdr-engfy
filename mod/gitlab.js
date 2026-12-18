@@ -62,7 +62,7 @@ function noteRef(t) {
 
 const MAX_COMMENTS = 19; // plus the MR or issue itself: 20 entries, as for a Lark thread
 
-async function glabJson(exec, config, path, paginate = false) {
+export async function glabJson(exec, config, path, paginate = false) {
   const args = ["api", path, ...(paginate ? ["--paginate"] : [])];
   if (config.gitlab?.host) args.push("--hostname", config.gitlab.host);
   let r;
@@ -79,6 +79,25 @@ async function glabJson(exec, config, path, paginate = false) {
   }
 }
 
+/**
+ * The raw text of an API answer that is not JSON (a job log), keeping only its last `maxBytes`: `exec` returns at most
+ * 8 MiB and a log may be 100 MB. Run through `bash` (a bare name, so the login shell supplies the GitLab token);
+ * `pipefail` keeps glab's own failure visible behind `tail`. `cutStart` says the text begins mid-line.
+ * @returns {Promise<{text: string, cutStart: boolean} | {error: string}>}
+ */
+export async function glabText(exec, config, path, maxBytes = 262144) {
+  const args = ["-o", "pipefail", "-c", `glab api "$1" "\${@:2}" | tail -c ${Math.floor(maxBytes)}`, "_", path];
+  if (config.gitlab?.host) args.push("--hostname", config.gitlab.host);
+  let r;
+  try {
+    r = await exec("bash", args);
+  } catch (e) {
+    return { error: "glab could not be run: " + (e?.message ?? e) };
+  }
+  if (r.code !== 0) return { error: (r.stderr || "").trim() || "glab exited with code " + r.code };
+  return { text: r.stdout, cutStart: new TextEncoder().encode(r.stdout).length >= maxBytes };
+}
+
 async function timed(trace, name, fn) {
   const t = Date.now();
   try {
@@ -86,6 +105,27 @@ async function timed(trace, name, fn) {
   } finally {
     trace?.push([name, Date.now() - t]);
   }
+}
+
+const url = (u) => (typeof u === "string" && /^https?:\/\//.test(u) ? u : null);
+
+/** Where a comment on the diff sits: `{at}` for a note with a position, else nothing. A file-level comment has no line. */
+function diffAt(position) {
+  const path = position?.new_path ?? position?.old_path;
+  if (typeof path !== "string") return {};
+  const isNew = Number.isInteger(position.new_line);
+  const line = isNew ? position.new_line : Number.isInteger(position.old_line) ? position.old_line : null;
+  return { at: { path, line, side: !isNew && line !== null ? "old" : "new", sha: typeof position.head_sha === "string" ? position.head_sha : null } };
+}
+
+/** What the Conversation tab shows of the merge request besides its comments. */
+function mrFacts(mr) {
+  const hp = mr?.head_pipeline;
+  return {
+    webUrl: url(mr?.web_url),
+    headSha: typeof mr?.diff_refs?.head_sha === "string" ? mr.diff_refs.head_sha : null,
+    pipeline: hp ? { status: String(hp.status ?? ""), webUrl: url(hp.web_url) } : null,
+  };
 }
 
 /**
@@ -135,9 +175,10 @@ export async function fetchDiscussion(exec, config, ref, opts = {}) {
     notes.forEach((n, j) => lines.push({
       id: String(n.id), who: author(n), time: at(n), md: noteText(n.body, ""), depth: j === 0 ? 0 : 1,
       ...(n.id === ref.note ? { hl: true } : {}),
+      ...(j === 0 ? diffAt(n.position) : {}), // only the top of a thread: its replies carry the same position
     }));
   });
-  return { lines, thread: true };
+  return { lines, thread: true, ...(ref.kind === "merge_requests" ? { mr: mrFacts(head.json) } : {}) };
 }
 
 /** @returns {import("./store.js").Item[]} items ordered as given; kinds set to off are dropped. */
