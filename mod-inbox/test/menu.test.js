@@ -4,13 +4,13 @@ import { itemMenuProps } from "../mod/menu.js";
 
 const item = { id: "lk:grp:oc_1", source: "lark", kind: "group", url: "https://example.com/m/1", title: "secret title", meta: "secret meta" };
 const line = {
-  id: "om_1", who: "Nadia", time: 1700000000000,
+  id: "om_1", who: "Alice", time: 1700000000000,
   text: "secret body", md: "**secret md**", card: { title: "secret card", md: "secret card md" }, images: ["img_secret"], file: { name: "secret.pdf" },
 };
 
 test("the props name the item and the message, nothing else", () => {
   assert.deepEqual(itemMenuProps(item, line), {
-    source: "lark", kind: "group", item: "lk:grp:oc_1", url: "https://example.com/m/1", message: "om_1", who: "Nadia", time: 1700000000000,
+    source: "lark", kind: "group", item: "lk:grp:oc_1", url: "https://example.com/m/1", message: "om_1", who: "Alice", time: 1700000000000,
   });
 });
 

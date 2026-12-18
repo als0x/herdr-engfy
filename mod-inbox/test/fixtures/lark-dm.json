@@ -6,9 +6,9 @@
     "has_more": false,
     "total": 5,
     "messages": [
-      {"chat_id": "oc_dimas", "chat_partner": {"open_id": "ou_dimas"}, "chat_type": "p2p", "content": "can you check staging first?", "create_time": "2026-12-16 10:12", "deleted": false, "message_id": "om_1", "msg_type": "text", "sender": {"id": "ou_dimas", "id_type": "open_id", "name": "Dimas", "sender_type": "user"}},
-      {"chat_id": "oc_dimas", "chat_partner": {"open_id": "ou_dimas"}, "chat_type": "p2p", "content": "pushed\nplease check", "create_time": "2026-12-16 10:17", "deleted": false, "message_id": "om_2", "msg_type": "text", "sender": {"id": "ou_dimas", "id_type": "open_id", "name": "Dimas", "sender_type": "user"}},
-      {"chat_id": "oc_dimas", "chat_partner": {"open_id": "ou_dimas"}, "chat_type": "p2p", "content": "ok I will check", "create_time": "2026-12-16 10:13", "deleted": false, "message_id": "om_3", "msg_type": "text", "sender": {"id": "ou_me", "id_type": "open_id", "name": "Me", "sender_type": "user"}},
+      {"chat_id": "oc_dave", "chat_partner": {"open_id": "ou_dave"}, "chat_type": "p2p", "content": "can you check staging first?", "create_time": "2026-12-16 10:12", "deleted": false, "message_id": "om_1", "msg_type": "text", "sender": {"id": "ou_dave", "id_type": "open_id", "name": "Dave", "sender_type": "user"}},
+      {"chat_id": "oc_dave", "chat_partner": {"open_id": "ou_dave"}, "chat_type": "p2p", "content": "pushed\nplease check", "create_time": "2026-12-16 10:17", "deleted": false, "message_id": "om_2", "msg_type": "text", "sender": {"id": "ou_dave", "id_type": "open_id", "name": "Dave", "sender_type": "user"}},
+      {"chat_id": "oc_dave", "chat_partner": {"open_id": "ou_dave"}, "chat_type": "p2p", "content": "ok I will check", "create_time": "2026-12-16 10:13", "deleted": false, "message_id": "om_3", "msg_type": "text", "sender": {"id": "ou_me", "id_type": "open_id", "name": "Me", "sender_type": "user"}},
       {"chat_id": "oc_approval_bot", "chat_partner": {"open_id": "ou_bot"}, "chat_type": "p2p", "content": "Annual leave is waiting for your approval", "create_time": "2026-12-16 10:52", "deleted": false, "message_id": "om_4", "msg_type": "interactive", "sender": {"id": "cli_bot", "id_type": "app_id", "name": "Approval", "sender_type": "app"}}
     ]
   }

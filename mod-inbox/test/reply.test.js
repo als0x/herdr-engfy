@@ -155,7 +155,7 @@ test("replyLabel names what a reply goes to, so the popup can show it before sen
   assert.equal(replyLabel({ ...grp, lines: [line("om_g1", { who: "Budi", text: "do not deploy" })] }), "Budi: do not deploy");
   assert.match(replyLabel(base), /^Record: /);
   assert.equal(replyLabel({ ...grp, lines: [{ id: "a", who: "Tabot", card: { title: "Deploy done", md: "x" } }] }), "Tabot: Deploy done");
-  assert.equal(replyLabel({ ...grp, lines: [{ id: "a", who: "Dimas", images: ["img_1"] }] }), "Dimas: [picture]");
+  assert.equal(replyLabel({ ...grp, lines: [{ id: "a", who: "Dave", images: ["img_1"] }] }), "Dave: [picture]");
   assert.equal(replyLabel({ ...grp, lines: [{ id: "a", who: "Rina", file: { kind: "Video", name: "demo.mov" } }] }), "Rina: [Video demo.mov]");
   assert.equal(replyLabel({ ...grp, lines: [{ id: "a", who: "Rina", text: "line one\nline two" }] }), "Rina: line one line two");
 });

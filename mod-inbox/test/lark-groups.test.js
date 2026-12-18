@@ -71,7 +71,7 @@ test("parseGroupMessages: one item per group, own messages dropped", () => {
   assert.equal(backend.level, "notify");
   assert.equal(random.level, "notify");
   assert.equal(backend.kind, "group");
-  assert.equal(backend.title, "Dimas: @Me please check PR");
+  assert.equal(backend.title, "Dave: @Me please check PR");
   assert.equal(backend.meta, "Backend · Lark");
 });
 
@@ -171,11 +171,11 @@ test("polled group items carry no message text beyond the title", () => {
 });
 
 test("a bot card in a group reads as plain text in the title, not as <card> markup with open ids", () => {
-  const card = { ...fx.messages.data.messages[0], msg_type: "interactive", content: '<card title="Hello">\n@Nadia Sari(ou_0123456789abcdef0123456789abcdef) Hi Nadia [see](https://x.example/1)\n</card>', create_time: "2099-01-01 00:00" };
+  const card = { ...fx.messages.data.messages[0], msg_type: "interactive", content: '<card title="Hello">\n@Alice Reed(ou_0123456789abcdef0123456789abcdef) Hi Alice [see](https://x.example/1)\n</card>', create_time: "2099-01-01 00:00" };
   const items = parseGroupMessages([...fx.messages.data.messages, card], names, DEFAULTS, SELF);
   const title = items.find((i) => i.msgIds.includes(card.message_id)).title;
   assert.doesNotMatch(title, /<card|ou_/);
-  assert.match(title, /Nadia Sari Hi Nadia see/);
+  assert.match(title, /Alice Reed Hi Alice see/);
 });
 
 test("a group item records which message is the newest (an id only)", () => {

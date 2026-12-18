@@ -31,11 +31,11 @@ test("clock formats local time as 'D Mon HH:MM'", () => {
 
 test("splitWho takes the person off the front of a Lark DM or group title", () => {
   assert.deepEqual(splitWho({ source: "lark", kind: "group", title: "Rina: deploy at 3, please do not merge yet" }), { who: "Rina", text: "deploy at 3, please do not merge yet" });
-  assert.deepEqual(splitWho({ source: "lark", kind: "dm", title: "Dimas Pratama: this one: the client wants it shown" }), { who: "Dimas Pratama", text: "this one: the client wants it shown" });
+  assert.deepEqual(splitWho({ source: "lark", kind: "dm", title: "Dave Parker: this one: the client wants it shown" }), { who: "Dave Parker", text: "this one: the client wants it shown" });
 });
 
 test("splitWho leaves anything else alone: Base items, GitLab titles, a title that has no person in front", () => {
-  assert.equal(splitWho({ source: "lark", kind: "base", title: "Board Backend Team: Eka Putra commented on X" }), null);
+  assert.equal(splitWho({ source: "lark", kind: "base", title: "Board Backend Team: Alice Smith commented on X" }), null);
   assert.equal(splitWho({ source: "gitlab", kind: "mentioned", title: "!471 Timeout: on export" }), null);
   assert.equal(splitWho({ source: "lark", kind: "group", title: "deploy at 3 without a name" }), null);
   assert.equal(splitWho({ source: "lark", kind: "group", title: "x".repeat(80) + ": too long for a name" }), null);

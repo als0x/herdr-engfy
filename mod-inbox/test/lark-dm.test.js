@@ -12,12 +12,12 @@ const ok = (obj) => async () => ({ code: 0, stdout: JSON.stringify(obj), stderr:
 
 test("two messages from one partner become one item with count 2 and both msgIds", () => {
   const items = parseDms(messages, DEFAULTS, SELF);
-  const dimas = items.find((i) => i.id === "lk:dm:oc_dimas");
-  assert.equal(dimas.count, 2);
-  assert.deepEqual(dimas.msgIds.sort(), ["om_1", "om_2"]);
-  assert.equal(dimas.source, "lark");
-  assert.equal(dimas.kind, "dm");
-  assert.equal(dimas.level, "notify");
+  const dave = items.find((i) => i.id === "lk:dm:oc_dave");
+  assert.equal(dave.count, 2);
+  assert.deepEqual(dave.msgIds.sort(), ["om_1", "om_2"]);
+  assert.equal(dave.source, "lark");
+  assert.equal(dave.kind, "dm");
+  assert.equal(dave.level, "notify");
 });
 
 test("messages sent by me are dropped", () => {
@@ -26,9 +26,9 @@ test("messages sent by me are dropped", () => {
 });
 
 test("the item shows the newest message by time, not by position, flattened to one line", () => {
-  const dimas = parseDms(messages, DEFAULTS, SELF).find((i) => i.id === "lk:dm:oc_dimas");
-  assert.equal(dimas.title, "Dimas: pushed please check");
-  assert.equal(dimas.time, new Date(2026, 11, 16, 10, 17).getTime());
+  const dave = parseDms(messages, DEFAULTS, SELF).find((i) => i.id === "lk:dm:oc_dave");
+  assert.equal(dave.title, "Dave: pushed please check");
+  assert.equal(dave.time, new Date(2026, 11, 16, 10, 17).getTime());
 });
 
 test("dm level comes from config and a bot sender still counts", () => {
@@ -121,7 +121,7 @@ test("a conversation with only my own messages produces no item", () => {
 });
 
 test("a DM item records its newest message id", () => {
-  const dimas = parseDms(messages, DEFAULTS, SELF).find((i) => i.id === "lk:dm:oc_dimas");
-  assert.ok(["om_1", "om_2"].includes(dimas.latest));
-  assert.equal(dimas.latest, messages.filter((m) => dimas.msgIds.includes(m.message_id)).sort((a, b) => b.create_time.localeCompare(a.create_time))[0].message_id);
+  const dave = parseDms(messages, DEFAULTS, SELF).find((i) => i.id === "lk:dm:oc_dave");
+  assert.ok(["om_1", "om_2"].includes(dave.latest));
+  assert.equal(dave.latest, messages.filter((m) => dave.msgIds.includes(m.message_id)).sort((a, b) => b.create_time.localeCompare(a.create_time))[0].message_id);
 });

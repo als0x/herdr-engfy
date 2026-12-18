@@ -129,7 +129,7 @@ test("parseTodos stores a reference to the note, never its text", () => {
 
 const REF = { project: 2, kind: "merge_requests", iid: 471, note: 9 };
 const CFG = { gitlab: { host: "" } };
-const ITEM = { title: "Timeout on export", description: "Export is old.\r\n\r\n\r\nPlease check.", author: { name: "Dimas" }, created_at: "2026-12-16T01:00:00Z" };
+const ITEM = { title: "Timeout on export", description: "Export is old.\r\n\r\n\r\nPlease check.", author: { name: "Dave" }, created_at: "2026-12-16T01:00:00Z" };
 const note = (id, body, at, extra = {}) => ({ id, body, created_at: at, author: { name: "User" + id }, system: false, ...extra });
 const disc = (id, ...notes) => ({ id: "d" + id, individual_note: notes.length === 1, notes });
 const hour = (h, m = 0) => `2026-12-16T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`;
@@ -154,7 +154,7 @@ test("fetchDiscussion: the MR first, then every discussion oldest first, each re
   const r = await fetchDiscussion(exec, { gitlab: { host: "git.example.com" } }, REF);
   assert.equal(r.thread, true);
   assert.deepEqual(shape(r), [["mr", null, false], ["8", 0, false], ["9", 0, true], ["10", 1, false], ["12", 1, false], ["11", 0, false]]);
-  assert.deepEqual(r.lines.slice(0, 3).map((l) => [l.who, l.md]), [["Dimas", "Export is old.\n\nPlease check."], ["User8", "old"], ["User9", "cc about timeout"]]);
+  assert.deepEqual(r.lines.slice(0, 3).map((l) => [l.who, l.md]), [["Dave", "Export is old.\n\nPlease check."], ["User8", "old"], ["User9", "cc about timeout"]]);
   assert.equal(r.lines[0].root, true);
   assert.equal(typeof r.lines[1].time, "number");
   assert.deepEqual(calls.map((c) => c[2]).sort(), ["projects/2/merge_requests/471", "projects/2/merge_requests/471/discussions"]);

@@ -25,7 +25,7 @@ test("mentionQuery: an @ that is already a chip does not start a new one", () =>
 });
 
 const M = [
-  { id: "ou_1", name: "Rina Sari" }, { id: "ou_2", name: "Dimas Prakoso" }, { id: "ou_3", name: "Marina Dewi" },
+  { id: "ou_1", name: "Rina Sari" }, { id: "ou_2", name: "Dave Parker" }, { id: "ou_3", name: "Marina Dewi" },
   { id: "ou_4", name: "Rizki Ananda" }, { id: "ou_5", name: "Sari Rinaldi" },
 ];
 
@@ -43,8 +43,8 @@ test("filterMembers: nothing typed yet lists the first members", () => {
 const content = (text, ...tokens) => ({ text, tokens: tokens.map(([start, end, id, t]) => ({ range: { start, end }, token: { id, text: t } })) });
 
 test("toChatText: a chip becomes an <at> tag with the person's id and name, the rest stays as typed", () => {
-  const c = content("please @Rina Sari look, and @Dimas ok", [7, 17, "ou_1", "@Rina Sari"], [28, 34, "ou_2", "@Dimas"]);
-  assert.equal(toChatText(c), 'please <at user_id="ou_1">Rina Sari</at> look, and <at user_id="ou_2">Dimas</at> ok');
+  const c = content("please @Rina Sari look, and @Dave ok", [7, 17, "ou_1", "@Rina Sari"], [28, 33, "ou_2", "@Dave"]);
+  assert.equal(toChatText(c), 'please <at user_id="ou_1">Rina Sari</at> look, and <at user_id="ou_2">Dave</at> ok');
 });
 
 test("toChatText: no chips is the text as it is; a name with markup characters is escaped; chips in any order", () => {
@@ -65,9 +65,9 @@ test("toCommentElements: text and mention_user parts for a Base record comment, 
 
 test("parseMembers: people with an id, without me, name trimmed, duplicates once, sorted by name", () => {
   const json = { data: { users: [
-    { member_id: "ou_2", name: " Dimas " }, { member_id: "ou_me", name: "Aku" }, { member_id: "ou_1", name: "Rina" },
-    { member_id: "ou_2", name: "Dimas" }, { member_id: "", name: "Hantu" }, { member_id: "ou_5" },
+    { member_id: "ou_2", name: " Dave " }, { member_id: "ou_me", name: "Aku" }, { member_id: "ou_1", name: "Rina" },
+    { member_id: "ou_2", name: "Dave" }, { member_id: "", name: "Hantu" }, { member_id: "ou_5" },
   ] } };
-  assert.deepEqual(parseMembers(json, "ou_me"), [{ id: "ou_2", name: "Dimas" }, { id: "ou_1", name: "Rina" }].sort((a, b) => a.name.localeCompare(b.name)));
+  assert.deepEqual(parseMembers(json, "ou_me"), [{ id: "ou_2", name: "Dave" }, { id: "ou_1", name: "Rina" }].sort((a, b) => a.name.localeCompare(b.name)));
   assert.deepEqual(parseMembers({}, "ou_me"), []);
 });
