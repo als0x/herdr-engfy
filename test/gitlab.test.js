@@ -71,7 +71,7 @@ test("fetchTodos reports a non-zero exit with stderr", async () => {
 test("fetchTodos reports non-JSON stdout", async () => {
   const r = await fetchTodos(ok("<html>login</html>"), DEFAULTS);
   assert.deepEqual(r.items, []);
-  assert.match(r.error, /bukan JSON/);
+  assert.match(r.error, /not JSON/);
 });
 
 test("fetchTodos reports JSON that is not a list", async () => {
@@ -129,7 +129,7 @@ test("parseTodos stores a reference to the note, never its text", () => {
 
 const REF = { project: 2, kind: "merge_requests", iid: 471, note: 9 };
 const CFG = { gitlab: { host: "" } };
-const ITEM = { title: "Timeout on export", description: "Export lama.\r\n\r\n\r\nTolong cek.", author: { name: "Dimas" }, created_at: "2026-12-16T01:00:00Z" };
+const ITEM = { title: "Timeout on export", description: "Export is old.\r\n\r\n\r\nPlease check.", author: { name: "Dimas" }, created_at: "2026-12-16T01:00:00Z" };
 const note = (id, body, at, extra = {}) => ({ id, body, created_at: at, author: { name: "User" + id }, system: false, ...extra });
 const disc = (id, ...notes) => ({ id: "d" + id, individual_note: notes.length === 1, notes });
 const hour = (h, m = 0) => `2026-12-16T${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:00Z`;
@@ -147,14 +147,14 @@ const shape = (r) => r.lines.map((l) => [l.id, l.depth ?? null, Boolean(l.hl)]);
 
 test("fetchDiscussion: the MR first, then every discussion oldest first, each reply under its comment, the trigger marked", async () => {
   const { exec, calls } = world([
-    disc(3, note(11, "baru", hour(3))),
-    disc(2, note(9, "cc soal timeout", hour(2)), note(10, "siap", hour(2, 10)), note(12, "sudah", hour(2, 20))),
-    disc(1, note(8, "lama", hour(1, 30))),
+    disc(3, note(11, "new", hour(3))),
+    disc(2, note(9, "cc about timeout", hour(2)), note(10, "ready", hour(2, 10)), note(12, "done", hour(2, 20))),
+    disc(1, note(8, "old", hour(1, 30))),
   ]);
   const r = await fetchDiscussion(exec, { gitlab: { host: "git.example.com" } }, REF);
   assert.equal(r.thread, true);
   assert.deepEqual(shape(r), [["mr", null, false], ["8", 0, false], ["9", 0, true], ["10", 1, false], ["12", 1, false], ["11", 0, false]]);
-  assert.deepEqual(r.lines.slice(0, 3).map((l) => [l.who, l.md]), [["Dimas", "Export lama.\n\nTolong cek."], ["User8", "lama"], ["User9", "cc soal timeout"]]);
+  assert.deepEqual(r.lines.slice(0, 3).map((l) => [l.who, l.md]), [["Dimas", "Export is old.\n\nPlease check."], ["User8", "old"], ["User9", "cc about timeout"]]);
   assert.equal(r.lines[0].root, true);
   assert.equal(typeof r.lines[1].time, "number");
   assert.deepEqual(calls.map((c) => c[2]).sort(), ["projects/2/merge_requests/471", "projects/2/merge_requests/471/discussions"]);
@@ -163,14 +163,14 @@ test("fetchDiscussion: the MR first, then every discussion oldest first, each re
 });
 
 test("fetchDiscussion: a reply can be the trigger", async () => {
-  const { exec } = world([disc(2, note(9, "induk", hour(2)), note(10, "balasan", hour(3)))]);
+  const { exec } = world([disc(2, note(9, "parent", hour(2)), note(10, "reply", hour(3)))]);
   assert.deepEqual(shape(await fetchDiscussion(exec, CFG, { ...REF, note: 10 })), [["mr", null, false], ["9", 0, false], ["10", 1, true]]);
 });
 
 test("fetchDiscussion: system notes and empty bodies are dropped; the first comment left in a discussion is its top", async () => {
   const { exec } = world([
     disc(4, note(4, "added 1 commit", hour(4), { system: true })),
-    disc(3, note(3, "<!-- mrr:x -->", hour(3)), note(5, "balasan", hour(3, 5))),
+    disc(3, note(3, "<!-- mrr:x -->", hour(3)), note(5, "reply", hour(3, 5))),
     disc(2, note(2, "<!-- mrr:y -->\n## Verdict\n\nOK", hour(2))),
   ]);
   const r = await fetchDiscussion(exec, CFG, REF);
@@ -221,7 +221,7 @@ test("fetchDiscussion refuses a reference that is not plain ids", async () => {
   let called = false;
   const spy = async () => { called = true; return { code: 0, stdout: "{}", stderr: "" }; };
   for (const bad of [{ ...REF, kind: "../users" }, { ...REF, iid: "1/../2" }, { ...REF, project: "a b" }, { ...REF, note: "9/../1" }, null]) {
-    assert.match((await fetchDiscussion(spy, CFG, bad)).error, /rujukan/i);
+    assert.match((await fetchDiscussion(spy, CFG, bad)).error, /reference/i);
   }
   assert.equal(called, false);
 });

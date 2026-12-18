@@ -235,7 +235,7 @@ export default class Inbox extends View {
     this.replyTo = replyLabel(this.replyItem);
     this.inThread = defaultInThread(this.replyItem);
     const who = (snap.lines ?? []).filter((l) => !l.own).at(-1)?.who;
-    const placeholder = it.kind === "base" ? "Tulis komentar di record ini…" : it.kind === "group" ? "Balas di grup ini…" : "Balas ke " + (who || "pengirim") + "…";
+    const placeholder = it.kind === "base" ? "Write a comment on this record…" : it.kind === "group" ? "Reply in this group…" : "Reply to " + (who || "the sender") + "…";
     this.input = InputState.new({ placeholder });
     // Enter picks the highlighted name while the list of names is open, otherwise it sends.
     this.input.on("submit", (_e, cx) => {
@@ -265,13 +265,13 @@ export default class Inbox extends View {
     const items = this.candidates();
     let hint = null;
     if (this.replyMode === "comment") {
-      if (this.mention.query.trim().length < 2) hint = "Ketik minimal 2 huruf untuk mencari orang";
-      else if (this.found.done !== this.mention.query) hint = "Mencari…";
-      else if (this.found.error) hint = "Gagal mencari: " + cleanText(this.found.error, 80);
-      else if (!items.length) hint = "Tidak ada yang cocok";
-    } else if (!this.members || this.members.state === "loading") hint = "Memuat anggota…";
-    else if (this.members.state === "error") hint = "Gagal memuat anggota: " + cleanText(this.members.error, 80);
-    else if (!items.length) hint = "Tidak ada yang cocok";
+      if (this.mention.query.trim().length < 2) hint = "Type at least 2 letters to search for people";
+      else if (this.found.done !== this.mention.query) hint = "Searching…";
+      else if (this.found.error) hint = "Search failed: " + cleanText(this.found.error, 80);
+      else if (!items.length) hint = "No match";
+    } else if (!this.members || this.members.state === "loading") hint = "Loading members…";
+    else if (this.members.state === "error") hint = "Could not load members: " + cleanText(this.members.error, 80);
+    else if (!items.length) hint = "No match";
     return { items, index: Math.min(this.mention.index, Math.max(0, items.length - 1)), hint: items.length ? null : hint };
   }
 
@@ -353,7 +353,7 @@ export default class Inbox extends View {
 
   /** The file dialog of macOS (there is no picker in the mod API); the files come back one path per line. */
   pickFiles(cx) {
-    const script = ["tell me to activate", 'set fs to choose file with prompt "Pilih lampiran" with multiple selections allowed',
+    const script = ["tell me to activate", 'set fs to choose file with prompt "Choose attachments" with multiple selections allowed',
       'set out to ""', "repeat with f in fs", "set out to out & POSIX path of f & linefeed", "end repeat", "return out"];
     cx.spawn(async (cx) => {
       const r = await run_("/usr/bin/osascript", script.flatMap((l) => ["-e", l]), { timeout: 600_000 }).catch(() => null);
@@ -365,12 +365,12 @@ export default class Inbox extends View {
   addFiles(paths) {
     const r = addAttachments(this.attachments, paths);
     this.attachments = r.list;
-    if (r.skipped.length) this.replyStatus = { kind: "error", text: `${r.skipped.length} file tidak ditambahkan (maksimal 5 lampiran, harus file biasa)` };
+    if (r.skipped.length) this.replyStatus = { kind: "error", text: `${r.skipped.length} file(s) not added (at most 5 attachments, regular files only)` };
     else if (this.replyStatus?.kind === "error") this.replyStatus = null;
   }
 
   /**
-   * Enter: the message shows at once as "mengirim…" and the box empties, the send runs behind it. If it fails the
+   * Enter: the message shows at once as "sending…" and the box empties, the send runs behind it. If it fails the
    * message is taken back out, the text returns to the box (when it is empty) and the error shows under it. A retry of
    * the same text reuses the idempotency key, so a send that did go through but timed out cannot post twice.
    */
@@ -413,7 +413,7 @@ export default class Inbox extends View {
       } else {
         this.outbox = settle(this.outbox, mine.id, r.line);
         if (this.target?.id === target) this.target = null; // the next reply goes to the latest message again
-        this.replyStatus = { kind: "sent", text: this.replyMode === "comment" ? "Komentar terkirim ke record Base" : inThread ? "Terkirim di thread" : it.kind === "group" ? "Terkirim ke grup" : "Terkirim" };
+        this.replyStatus = { kind: "sent", text: this.replyMode === "comment" ? "Comment sent to the Base record" : inThread ? "Sent in the thread" : it.kind === "group" ? "Sent to the group" : "Sent" };
       }
       cx.notify();
     });
@@ -478,7 +478,7 @@ export default class Inbox extends View {
         status: this.replyStatus,
         canThread: this.replyMode === "chat",
         inThread: this.inThread,
-        note: this.replyMode === "comment" ? "Jadi komentar di record Base ini (muncul di panel komentar record)." : "",
+        note: this.replyMode === "comment" ? "Becomes a comment on this Base record (shown in the record's comment panel)." : "",
         toggleThread: () => { this.inThread = !this.inThread; },
         submit: (cx) => this.submitReply(cx),
       } : null,
@@ -545,7 +545,7 @@ export default class Inbox extends View {
     const r = applyResults(relevel(getState(), this.config), results, startedAt, this.config.interval_seconds * 1000);
     putState(r.state);
     setShared(STATUS_KEY, {
-      warnings: [...parsed.warnings.filter((w) => !w.includes("tidak ada")), ...r.warnings],
+      warnings: [...parsed.warnings.filter((w) => !w.includes("not found")), ...r.warnings],
       errors: r.errors,
       intervalSeconds: this.config.interval_seconds,
     });
@@ -565,7 +565,7 @@ export default class Inbox extends View {
       });
     }
     for (const s of r.summaries) {
-      notify({ title: (s.source === "gitlab" ? "GitLab" : "Lark") + ": +" + s.count + " lagi", level: "info" });
+      notify({ title: (s.source === "gitlab" ? "GitLab" : "Lark") + ": +" + s.count + " more", level: "info" });
     }
   }
 

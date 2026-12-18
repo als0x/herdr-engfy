@@ -19,7 +19,7 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | --- | --- |
 | `interval_seconds` | Poll interval. Default 45, minimum 5. Short intervals spawn `lark-cli` and `glab` every cycle: if a source errors it backs off, but 5 is aggressive. |
 | `item_menu` | Name of a mod to open from a message's menu in the popup. Empty (default) = no such entry. See [Message menu](#message-menu). |
-| `item_menu_label` | What that entry says. Default `Lainnya…`; 1 to 40 characters. |
+| `item_menu_label` | What that entry says. Default `More…`; 1 to 40 characters. |
 | `gitlab.host` | Your GitLab host, passed to `glab --hostname`. Empty uses glab's default host. |
 | `sources.gitlab.<action>` | Level per GitLab todo `action_name`. Kinds not listed (e.g. `unmergeable`, `review_submitted`) are `list`. |
 | `sources.lark.dm / group / base / approval` | Level per Lark kind. |
@@ -47,7 +47,7 @@ over every group (`--is-at-me`) finds the mentions, so a quiet group is found as
 
 - **The first poll after every start is silent.** Whatever is already pending when herdr-app (or the mod) starts becomes
   the baseline, so you do not get a toast burst. Only things that arrive afterwards notify.
-- **At most 5 toasts per source per poll**; the rest are folded into one "+N lagi" toast.
+- **At most 5 toasts per source per poll**; the rest are folded into one "+N more" toast.
 - **At most 20 Lark groups are read in full.** Mentions are searched in all of them at once. With `["*"]` the 20 most recently active ones; with names, the first 20 of them.
   A warning in the footer says when groups were left out.
 - **A failing source backs off** (1, 2, 4, then 8 poll intervals) and shows its error in the footer; the others keep working.
@@ -62,7 +62,7 @@ over every group (`--is-at-me`) finds the mentions, so a quiet group is found as
 `item_menu` lets another mod act on one message of the popup. Set it to the folder name of a mod under
 `~/.config/herdr-app/mods/`: lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 64
 characters, and not `inbox` itself. Every message of a Lark chat has a `⋯` menu at the top right of its bubble with the
-two replies (*Balas di thread*, *Balas*) whatever this is set to. With `item_menu` set the menu gets one more entry, below a
+two replies (*Reply in thread*, *Reply*) whatever this is set to. With `item_menu` set the menu gets one more entry, below a
 rule, labelled by `item_menu_label`; on a message that cannot be replied to (GitLab, a Base card) it is the only
 entry. Picking it opens the mod as a popup beside the icon (to its right, tops level; the window moves a tall popup up
 or down, so the icon stays beside it), with these props:
@@ -74,7 +74,7 @@ or down, so the icon stays beside it), with these props:
 | `item` | the item id |
 | `url` | the item's current link, which is the newest message's, not necessarily the clicked one; or `null` |
 | `message` | the clicked message: a Lark id (`om_…`) or a GitLab note id (digits); `null` for anything else, such as a merge request description or a message still being sent |
-| `who` | the sender's name, up to 60 characters; `"Kamu"` for your own messages, `""` when unknown |
+| `who` | the sender's name, up to 60 characters; `"You"` for your own messages, `""` when unknown |
 | `time` | the message time in ms since the epoch, or `null` |
 
 No message text, title, picture or file name is passed: the other mod reads what it needs itself, the same way this one

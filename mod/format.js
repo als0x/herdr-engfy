@@ -39,7 +39,7 @@ export function clock(time) {
   return `${d.getDate()} ${MONTHS[d.getMonth()]} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-/** The person at the front of a Lark DM or group title ("Rina: deploy jam 3"), or null. */
+/** The person at the front of a Lark DM or group title ("Rina: deploy at 3"), or null. */
 export function splitWho(item) {
   if (item.source !== "lark" || (item.kind !== "dm" && item.kind !== "group")) return null;
   const m = /^(.{1,60}?): ([\s\S]*)$/.exec(String(item.title ?? ""));

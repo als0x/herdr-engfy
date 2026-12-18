@@ -4,7 +4,7 @@ import { attachKind, makeAttachment, addAttachments, parsePicked, MAX_ATTACHMENT
 
 test("attachKind: pictures Lark takes as images are images, anything else is a file, extension case ignored", () => {
   for (const f of ["a.png", "b.JPG", "c.jpeg", "d.gif", "e.webp", "f.bmp", "g.heic", "h.tiff"]) assert.equal(attachKind(f), "image", f);
-  for (const f of ["laporan.pdf", "data.csv", "arsip.zip", "noext", "gambar.svg", "foto.png.exe"]) assert.equal(attachKind(f), "file", f);
+  for (const f of ["report.pdf", "data.csv", "archive.zip", "noext", "picture.svg", "photo.png.exe"]) assert.equal(attachKind(f), "file", f);
 });
 
 test("makeAttachment: absolute path split into the folder (the cwd lark-cli needs) and the file name", () => {
@@ -14,7 +14,7 @@ test("makeAttachment: absolute path split into the folder (the cwd lark-cli need
 });
 
 test("makeAttachment: relative paths, folders, empty names and control characters are refused", () => {
-  assert.equal(makeAttachment("laporan.pdf"), null);
+  assert.equal(makeAttachment("report.pdf"), null);
   assert.equal(makeAttachment("/a/folder/"), null);
   assert.equal(makeAttachment(""), null);
   assert.equal(makeAttachment("/a/b\nc.png"), null);

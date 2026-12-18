@@ -13,7 +13,7 @@ export function memberMode(item) {
 /** Members of the chat the item belongs to, every page. @returns {{members: {id, name}[]} | {error: string}} */
 export async function fetchMembers(exec, item, selfId) {
   const chat = /^lk:(?:dm|grp):(.+)$/.exec(String(item.id))?.[1];
-  if (!chat) return { error: "Item ini bukan sebuah chat Lark" };
+  if (!chat) return { error: "This item is not a Lark chat" };
   const { json, error } = await larkJson(exec, ["im", "+chat-members-list", "--chat-id", chat, "--as", "user", "--format", "json", "--page-all"]);
   return error ? { error } : { members: parseMembers(json, selfId) };
 }

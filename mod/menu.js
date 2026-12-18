@@ -51,7 +51,7 @@ export function messageMenu(item, line, { mode, extra }) {
   if (line?.sending) return [];
   const entries = [];
   if (item?.source === "lark" && mode === "chat" && typeof line?.id === "string" && /^om_[A-Za-z0-9]+$/.test(line.id)) {
-    entries.push({ id: "thread", label: "Balas di thread" }, { id: "reply", label: "Balas" });
+    entries.push({ id: "thread", label: "Reply in thread" }, { id: "reply", label: "Reply" });
   }
   if (extra) entries.push({ id: "external", label: extra });
   return entries;

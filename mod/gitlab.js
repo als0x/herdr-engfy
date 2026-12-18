@@ -69,13 +69,13 @@ async function glabJson(exec, config, path, paginate = false) {
   try {
     r = await exec("glab", args);
   } catch (e) {
-    return { error: "glab gagal dijalankan: " + (e?.message ?? e) };
+    return { error: "glab could not be run: " + (e?.message ?? e) };
   }
-  if (r.code !== 0) return { error: (r.stderr || "").trim() || "glab keluar dengan kode " + r.code };
+  if (r.code !== 0) return { error: (r.stderr || "").trim() || "glab exited with code " + r.code };
   try {
     return { json: paginate ? parseArrays(r.stdout) : JSON.parse(r.stdout) }; // --paginate prints one array per page
   } catch (_) {
-    return { error: "keluaran glab bukan JSON" };
+    return { error: "glab output is not JSON" };
   }
 }
 
@@ -98,14 +98,14 @@ async function timed(trace, name, fn) {
 export async function fetchDiscussion(exec, config, ref, opts = {}) {
   const plain = ref && Number.isInteger(ref.project) && Number.isInteger(ref.iid) && Object.values(KINDS).includes(ref.kind)
     && (ref.note === null || Number.isInteger(ref.note));
-  if (!plain) return { error: "rujukan note tidak valid" };
+  if (!plain) return { error: "invalid note reference" };
   const base = `projects/${ref.project}/${ref.kind}/${ref.iid}`;
   const [head, list] = await Promise.all([
     timed(opts.trace, "item", () => glabJson(exec, config, base)),
     timed(opts.trace, "discussions", () => glabJson(exec, config, base + "/discussions", true)),
   ]);
   if (list.error) return { error: list.error };
-  if (!Array.isArray(list.json)) return { error: "keluaran glab bukan daftar diskusi" };
+  if (!Array.isArray(list.json)) return { error: "glab output is not a list of discussions" };
   const at = (n) => Date.parse(n.created_at);
   const author = (o) => o?.author?.name ?? o?.author?.username ?? "";
   // each discussion as its visible comments: the first is the top, the rest are its replies
@@ -127,7 +127,7 @@ export async function fetchDiscussion(exec, config, ref, opts = {}) {
   if (head.json && !head.error) {
     lines.push({
       id: "mr", who: author(head.json), time: at(head.json), root: true, hl: ref.note === null,
-      md: noteText(head.json.description, "") || "_(tanpa deskripsi)_",
+      md: noteText(head.json.description, "") || "_(no description)_",
     });
   }
   threads.forEach((notes, i) => {
@@ -172,19 +172,19 @@ export async function fetchTodos(exec, config) {
   try {
     r = await exec("glab", args);
   } catch (e) {
-    return { items: [], error: "glab gagal dijalankan: " + (e?.message ?? e) };
+    return { items: [], error: "glab could not be run: " + (e?.message ?? e) };
   }
-  if (r.code !== 0) return { items: [], error: (r.stderr || "").trim() || "glab keluar dengan kode " + r.code };
-  if (r.stdout.trim() === "") return { items: [], error: "glab tidak mengeluarkan apa-apa" }; // real empty data is "[]"
+  if (r.code !== 0) return { items: [], error: (r.stderr || "").trim() || "glab exited with code " + r.code };
+  if (r.stdout.trim() === "") return { items: [], error: "glab printed nothing" }; // real empty data is "[]"
   let todos;
   try {
     todos = parseArrays(r.stdout);
   } catch (_) {
-    return { items: [], error: "keluaran glab bukan JSON" };
+    return { items: [], error: "glab output is not JSON" };
   }
   if (!Array.isArray(todos)) {
     const msg = todos.notList?.message;
-    return { items: [], error: msg ? String(msg) : "keluaran glab bukan daftar todo" };
+    return { items: [], error: msg ? String(msg) : "glab output is not a list of todos" };
   }
   return { items: parseTodos(todos, config) };
 }

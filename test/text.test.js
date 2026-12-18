@@ -35,36 +35,36 @@ test("non-string input becomes an empty string", () => {
 });
 
 test("emojify turns Lark's Chinese emoji codes into the emoji", () => {
-  assert.equal(emojify("cuma method reguler aja [笑哭]"), "cuma method reguler aja 😂");
+  assert.equal(emojify("just the regular method [笑哭]"), "just the regular method 😂");
   assert.equal(emojify("pake herdr tui [泪奔][赞]"), "pake herdr tui 😭👍");
 });
 
 test("emojify marks a code it does not know as [emoji], and leaves other brackets alone", () => {
   assert.equal(emojify("hmm [某某表情] ok"), "hmm [emoji] ok");
-  assert.equal(emojify("lihat [1] dan [Media: file_v3_x] dan [link]"), "lihat [1] dan [Media: file_v3_x] dan [link]");
-  assert.equal(emojify("tanpa kode"), "tanpa kode");
+  assert.equal(emojify("see [1] and [Media: file_v3_x] and [link]"), "see [1] and [Media: file_v3_x] and [link]");
+  assert.equal(emojify("no code"), "no code");
 });
 
 test("emojify does not touch a Markdown link whose text is Chinese", () => {
-  assert.equal(emojify("[评论](https://x.example/1) dan [赞]"), "[评论](https://x.example/1) dan 👍");
+  assert.equal(emojify("[评论](https://x.example/1) and [赞]"), "[评论](https://x.example/1) and 👍");
 });
 
 test("linkHtml makes a web address clickable and escapes everything else", () => {
-  assert.equal(linkHtml("lihat https://example.com/a?b=1&c=2 ya"), 'lihat <a href="https://example.com/a?b=1&amp;c=2">https://example.com/a?b=1&amp;c=2</a> ya');
+  assert.equal(linkHtml("see https://example.com/a?b=1&c=2 ok"), 'see <a href="https://example.com/a?b=1&amp;c=2">https://example.com/a?b=1&amp;c=2</a> ok');
   assert.equal(linkHtml("a < b & c > d https://x.io"), 'a &lt; b &amp; c &gt; d <a href="https://x.io">https://x.io</a>');
 });
 
 test("linkHtml keeps line breaks and leaves out the punctuation after an address", () => {
-  assert.equal(linkHtml("baris satu\nbaris dua https://x.io/a)."), 'baris satu<br>baris dua <a href="https://x.io/a">https://x.io/a</a>).');
-  assert.equal(linkHtml("cek https://x.io/a, lalu http://y.io!"), 'cek <a href="https://x.io/a">https://x.io/a</a>, lalu <a href="http://y.io">http://y.io</a>!');
+  assert.equal(linkHtml("line one\nline two https://x.io/a)."), 'line one<br>line two <a href="https://x.io/a">https://x.io/a</a>).');
+  assert.equal(linkHtml("check https://x.io/a, then http://y.io!"), 'check <a href="https://x.io/a">https://x.io/a</a>, then <a href="http://y.io">http://y.io</a>!');
 });
 
 test("linkHtml turns a Markdown link into a link with its own words", () => {
-  assert.equal(linkHtml("buka [dokumen ini](https://x.io/doc?a=1) ya"), 'buka <a href="https://x.io/doc?a=1">dokumen ini</a> ya');
+  assert.equal(linkHtml("open [this document](https://x.io/doc?a=1) ok"), 'open <a href="https://x.io/doc?a=1">this document</a> ok');
 });
 
 test("linkHtml is null without a web address, and never links another scheme", () => {
-  assert.equal(linkHtml("tanpa link sama sekali"), null);
+  assert.equal(linkHtml("no link at all"), null);
   assert.equal(linkHtml("javascript:alert(1) file:///etc/passwd ftp://x.io"), null);
   assert.equal(linkHtml('[x](javascript:alert(1)) https://ok.io'), '[x](javascript:alert(1)) <a href="https://ok.io">https://ok.io</a>');
   assert.equal(linkHtml(""), null);
@@ -79,19 +79,19 @@ test("plainMd drops bold, italic, strike and inline code marks but keeps the wor
   assert.equal(plainMd("fix: set `global.__currentYear` to the year"), "fix: set global.__currentYear to the year");
   assert.equal(plainMd("_italic_ word and ~~gone~~ and __bold__"), "italic word and gone and bold");
   assert.equal(plainMd("```js\nconst a = 1;\n```"), "const a = 1;");
-  assert.equal(plainMd("tanya\n\n```PLAIN_TEXT\nuntuk solving\n```\nterima kasih"), "tanya\n\nuntuk solving\nterima kasih");
+  assert.equal(plainMd("tanya\n\n```PLAIN_TEXT\nuntuk solving\n```\nthank you"), "tanya\n\nuntuk solving\nthank you");
 });
 
 test("plainMd leaves arithmetic, snake_case and file globs alone", () => {
   assert.equal(plainMd("2 * 3 * 4 = 24"), "2 * 3 * 4 = 24");
-  assert.equal(plainMd("pakai snake_case_name dan a_b"), "pakai snake_case_name dan a_b");
-  assert.equal(plainMd("hapus *.json dan *.log"), "hapus *.json dan *.log");
+  assert.equal(plainMd("use snake_case_name and a_b"), "use snake_case_name and a_b");
+  assert.equal(plainMd("delete *.json and *.log"), "delete *.json and *.log");
 });
 
 test("plainMd removes headings, quote marks and backslash escapes, and shows links and pictures in words", () => {
   assert.equal(plainMd("# Judul\n> kutipan\nisi"), "Judul\nkutipan\nisi");
   assert.equal(plainMd("\\[Motul\\] Migration Member Attributes"), "[Motul] Migration Member Attributes");
-  assert.equal(plainMd("lihat [dokumen](https://x.io/d) dan ![Image](img_v3_abc)"), "lihat dokumen dan [gambar]");
+  assert.equal(plainMd("see [document](https://x.io/d) and ![Image](img_v3_abc)"), "see document and [picture]");
 });
 
 test("cleanTitle is plainMd, flattened and cut", () => {
@@ -105,31 +105,31 @@ test("plainMd drops a backtick whose code was cut off by a shortened title", () 
 });
 
 test("splitFences cuts a message into prose and code blocks, without the fence lines and the language label", () => {
-  const msg = "apakah ini relevan?\n\n```PLAIN_TEXT\nuntuk solvingnya tambahkan:\n  arn:aws:iam::1:role/x\n```\nterima kasih";
+  const msg = "is this relevant?\n\n```PLAIN_TEXT\nto solve it, add:\n  arn:aws:iam::1:role/x\n```\nthank you";
   assert.deepEqual(splitFences(msg), [
-    { code: false, text: "apakah ini relevan?" },
-    { code: true, text: "untuk solvingnya tambahkan:\n  arn:aws:iam::1:role/x", lang: "PLAIN_TEXT" },
-    { code: false, text: "terima kasih" },
+    { code: false, text: "is this relevant?" },
+    { code: true, text: "to solve it, add:\n  arn:aws:iam::1:role/x", lang: "PLAIN_TEXT" },
+    { code: false, text: "thank you" },
   ]);
 });
 
 test("splitFences: no fence is one prose block; a fence that never closes takes the rest; empty parts are dropped", () => {
-  assert.deepEqual(splitFences("halo\ndunia"), [{ code: false, text: "halo\ndunia" }]);
-  assert.deepEqual(splitFences("lihat ini\n```\nbaris 1\nbaris 2"), [
-    { code: false, text: "lihat ini" },
-    { code: true, text: "baris 1\nbaris 2", lang: "" },
+  assert.deepEqual(splitFences("hello\nworld"), [{ code: false, text: "hello\nworld" }]);
+  assert.deepEqual(splitFences("look at this\n```\nline 1\nline 2"), [
+    { code: false, text: "look at this" },
+    { code: true, text: "line 1\nline 2", lang: "" },
   ]);
   assert.deepEqual(splitFences("```sh\nls\n```"), [{ code: true, text: "ls", lang: "sh" }]);
   assert.deepEqual(splitFences(""), []);
 });
 
 test("splitFences keeps inline backticks in prose and treats ```code on one line``` as a block too", () => {
-  assert.deepEqual(splitFences("pakai `ls -la` ya"), [{ code: false, text: "pakai `ls -la` ya" }]);
+  assert.deepEqual(splitFences("use `ls -la` ok"), [{ code: false, text: "use `ls -la` ok" }]);
   assert.deepEqual(splitFences("a ```echo hi``` b"), [
     { code: false, text: "a" }, { code: true, text: "echo hi", lang: "" }, { code: false, text: "b" },
   ]);
 });
 
 test("emojify: the placeholders Lark puts for a picture, a file, a video or a voice message are words, not [emoji]", () => {
-  assert.equal(emojify("lihat [图片] ini, ada [文件] dan [视频] serta [语音]"), "lihat [gambar] ini, ada [file] dan [video] serta [suara]");
+  assert.equal(emojify("see [图片] here, plus [文件] and [视频] and [语音]"), "see [picture] here, plus [file] and [video] and [voice]");
 });

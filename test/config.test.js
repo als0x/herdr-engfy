@@ -10,11 +10,11 @@ test("defaults match the spec", () => {
   assert.deepEqual(DEFAULTS.filters.lark_groups, ["*"]);
 });
 
-test("missing file gives defaults and a 'tidak ada' warning", () => {
+test("missing file gives defaults and a 'not found' warning", () => {
   const { config, warnings } = parseConfig(null);
   assert.deepEqual(config, DEFAULTS);
   assert.equal(warnings.length, 1);
-  assert.match(warnings[0], /tidak ada/);
+  assert.match(warnings[0], /not found/);
 });
 
 test("interval below the minimum is clamped to 5", () => {
@@ -143,7 +143,7 @@ test("item_menu with anything but a mod name falls back to off with one warning"
 });
 
 test("item_menu_label names the entry of the other mod, with a default", () => {
-  assert.equal(parseConfig(null).config.item_menu_label, "Lainnya\u2026");
+  assert.equal(parseConfig(null).config.item_menu_label, "More\u2026");
   assert.equal(parse({ item_menu_label: "Assign ke agen\u2026" }).config.item_menu_label, "Assign ke agen\u2026");
   assert.equal(parse({ item_menu_label: "  Assign  " }).config.item_menu_label, "Assign");
 });
@@ -151,7 +151,7 @@ test("item_menu_label names the entry of the other mod, with a default", () => {
 test("item_menu_label that is empty, too long or not a string falls back with one warning", () => {
   for (const bad of ["", "   ", "x".repeat(41), 5, null, {}]) {
     const { config, warnings } = parse({ item_menu_label: bad });
-    assert.equal(config.item_menu_label, "Lainnya\u2026", String(bad));
+    assert.equal(config.item_menu_label, "More\u2026", String(bad));
     assert.equal(warnings.length, 1, String(bad));
     assert.match(warnings[0], /item_menu_label/);
   }

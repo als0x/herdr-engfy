@@ -27,7 +27,7 @@ test("messages sent by me are dropped", () => {
 
 test("the item shows the newest message by time, not by position, flattened to one line", () => {
   const dimas = parseDms(messages, DEFAULTS, SELF).find((i) => i.id === "lk:dm:oc_dimas");
-  assert.equal(dimas.title, "Dimas: udah gue push silakan dicek");
+  assert.equal(dimas.title, "Dimas: pushed please check");
   assert.equal(dimas.time, new Date(2026, 11, 16, 10, 17).getTime());
 });
 
@@ -67,7 +67,7 @@ test("fetchDms reports a failing exec, a throwing exec, non-JSON, and ok:false",
   const threw = await fetchDms(async () => { throw new Error("lark-cli not found"); }, DEFAULTS, 0, SELF);
   assert.match(threw.error, /lark-cli not found/);
   const junk = await fetchDms(async () => ({ code: 0, stdout: "oops", stderr: "" }), DEFAULTS, 0, SELF);
-  assert.match(junk.error, /bukan JSON/);
+  assert.match(junk.error, /not JSON/);
   const notOk = await fetchDms(ok({ ok: false, error: { message: "no permission" } }), DEFAULTS, 0, SELF);
   assert.match(notOk.error, /no permission/);
   for (const r of [failed, threw, junk, notOk]) assert.deepEqual(r.items, []);

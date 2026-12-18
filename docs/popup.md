@@ -3,7 +3,7 @@
 Clicking an item opens a popup (a dialog over the window; Esc, Close or a click outside closes it, except while a reply
 box is shown: then only Esc and the buttons close it) and marks the item read.
 It shows the full text, read live when the popup opens: the whole discussion for GitLab and up to 20 recent messages for
-Lark, oldest first, with your own messages shown as "Kamu". Buttons: *Open* (the link; for Lark Base the record),
+Lark, oldest first, with your own messages shown as "You". Buttons: *Open* (the link; for Lark Base the record),
 *Go to space* (GitLab, when a space folder matches the project), *Done*, *Snooze 1h*, *Close*.
 
 ## What is stored, and what is not
@@ -19,7 +19,7 @@ error and nothing else, because there is no stored copy to fall back to. State s
 ## What the popup shows
 
 - **GitLab:** the whole discussion, laid out like a Lark thread: the MR or issue itself on top (its author and
-  description), a "N komentar" rule, then its comments oldest first, indented behind a rail; a reply inside a comment
+  description), a "N comments" rule, then its comments oldest first, indented behind a rail; a reply inside a comment
   (GitLab discussions) sits one level further in under the comment it answers. System notes ("added 1
   commit", label changes) are left out and so are empty comments (those that are only an HTML comment). The comment
   that made the todo has a yellow ring and the list opens scrolled to it; for a todo with no comment (assigned, review
@@ -32,18 +32,18 @@ error and nothing else, because there is no stored copy to fall back to. State s
   show; if the comments cannot be read the popup shows the error.
 - **Lark, a message in a thread:** only that thread, like Slack: the message the thread started from on top, a
   "N balasan" rule, then the replies indented behind a rail, newest 30 replies read, at most 20 shown. Everything is
-  left-aligned, yours included ("Kamu"). The message that made the item has a yellow ring and the list opens scrolled to
+  left-aligned, yours included ("You"). The message that made the item has a yellow ring and the list opens scrolled to
   it. The thread is the one the item's stored link points at (`lark-cli im +threads-messages-list`, which lists only the
   replies). The starting message comes from `root_id`, which only the raw API gives (`lark-cli api GET
   /open-apis/im/v1/messages/<id>`, then `+messages-mget`); if that lookup fails the replies still show. The poller
   stores only the id of the newest message (without it, the newest message from someone else is marked).
 - **Lark, anything else** (a group message outside a thread, a DM, a Base): the last 20 messages of the chat as bubbles,
   others on the left with an initial avatar, yours on the right; the message that made the item has the ring.
-  A group message outside a thread says "Bukan thread" under the list.
+  A group message outside a thread says "Not a thread" under the list.
 - **Lark, in both:** text keeps its line breaks, up to 4000 characters per message. Bot cards show as a card: a coloured
   edge, the card's title and its body rendered as markdown (lark-cli exposes a card only as markdown, so buttons and
   columns are not there).
-- **Pictures** (also those inside a rich-text post) show as a "Gambar" box with a *Tampilkan* button. Only that click
+- **Pictures** (also those inside a rich-text post) show as a "Picture" box with a *Show* button. Only that click
   downloads the picture (`lark-cli im +messages-resources-download`) into `~/.config/herdr-app/inbox/img/` (mode 700,
   the UI only draws files under the app folder). The file gets the extension its content has (`.jpg` for a JPEG). The folder is emptied when the popup closes and when the mod starts.
   While the popup is open the file is on disk. Videos, audio and files are only named; use *Open*.
@@ -78,7 +78,7 @@ The table is in `mod/text.js`.
 ## While it loads
 
 A turning spinner with what is being loaded, and three message-shaped placeholders that pulse, show until the first
-messages arrive, and the conversation then appears at once, scrolled to the newest message. A message you just sent shows a spinner and "mengirim…" until Lark confirms it. The
+messages arrive, and the conversation then appears at once, scrolled to the newest message. A message you just sent shows a spinner and "sending…" until Lark confirms it. The
 animation runs natively (`frames` and `loop` of the UI kit), so it costs no render per frame.
 
 ## Code blocks
@@ -98,13 +98,13 @@ card titles become "Comment mention", "New comment" and "New reply", and the two
 
 The "Tasks Assistant" bot (Lark Tasks) writes three more: a comment on a task ("… commented on <task>: …"), a reply
 ("… replied to <name>'s comment on <task>: …") and being added as a follower ("… added you as a follower: <task>"). The
-placeholders `[图片]`, `[文件]`, `[视频]` and `[语音]` are shown as `[gambar]`, `[file]`, `[video]` and `[suara]`. A title
+placeholders `[图片]`, `[文件]`, `[视频]` and `[语音]` are shown as `[picture]`, `[file]`, `[video]` and `[voice]`. A title
 stored before these translations existed is translated when it is loaded. Any other Chinese text in a card is shown as
 it is.
 
 A title in the list, the popup header and a toast shows Markdown as plain words: `**bold**`, `_italic_`, `~~strike~~`,
 backticks, headings, quote marks and backslash escapes are dropped, a link shows its words and a picture shows
-"[gambar]". What is inside code is kept, and arithmetic, `snake_case` and file globs such as `*.json` are left alone.
+"[picture]". What is inside code is kept, and arithmetic, `snake_case` and file globs such as `*.json` are left alone.
 
 ## Size, and enlarging a picture
 
@@ -116,10 +116,10 @@ until the popup itself closes.
 
 Groups and DMs whose messages could be loaded, and Lark Base items with a record link, get a box under
 the conversation. It appears once the history is loaded: only then is the message being replied to known. Press Enter or click the enter icon to send; there is
-no confirmation, and what is sent cannot be quietly taken back. Text only. The box says what it replies to ("Membalas
+no confirmation, and what is sent cannot be quietly taken back. Text only. The box says what it replies to ("Replying to
 Rina: …"): that target is fixed when the popup opens, so a newer message arriving while you type does not steal the
-reply. To reply to another message, open the `⋯` menu at the top right of its bubble and pick *Balas di thread* or *Balas*:
-that message becomes the target (it gets a "↩ target balasan" mark, and the line above the box gets a ✕ that goes back to
+reply. To reply to another message, open the `⋯` menu at the top right of its bubble and pick *Reply in thread* or *Reply*:
+that message becomes the target (it gets a "↩ reply target" mark, and the line above the box gets a ✕ that goes back to
 the latest message), the thread box is set to match and the box takes the keyboard. The menu is only there for Lark chat
 messages that have an id (not for one still being sent, a Base card or GitLab); with `item_menu` set it also holds one more
 entry, below a rule, that opens that mod (see [Message menu](configuration.md#message-menu)). A retry of the same draft carries an idempotency key, so a timeout cannot post it twice (a Base comment has no
@@ -128,13 +128,13 @@ such key: check the record before retrying after an error).
 | Item | What is sent | Command |
 |---|---|---|
 | DM, group | a reply to the latest message that is not yours | `lark-cli im +messages-reply --message-id … --msg-type text --content '{"text":…}'` |
-| DM or group, in a thread | same, with the *Balas di thread* box ticked (or picked from the message's menu) | adds `--reply-in-thread` |
+| DM or group, in a thread | same, with the *Reply in thread* box ticked (or picked from the message's menu) | adds `--reply-in-thread` |
 | DM or group, a chosen message | the same, to the message picked from its `⋯` menu | `--message-id` is that message, not the latest |
 | Lark Base | a comment on the record the card is about | `lark-cli drive +add-comment --type bitable --block-id <table>!<record>!<view>` |
 
 For a Base comment the table and record come from the card's record link (`lark-cli base +url-resolve`) and the view is
 the table's first view (`lark-cli base +view-list`). There is no "also send to the group": `lark-cli` has no such option.
-Sending does not wait for Lark: Enter shows your message at once, marked "mengirim…", and empties the box; you can
+Sending does not wait for Lark: Enter shows your message at once, marked "sending…", and empties the box; you can
 send the next one straight away. When Lark answers the mark goes away. If a send fails the message is taken back out,
 your text returns to the box (if the box is empty) and the error shows under it; sending the same text again reuses
 the idempotency key.
@@ -159,10 +159,10 @@ the popup. Each file shows as a chip under the box, with a ✕ to take it out. A
 
 - Lark takes one file per message, so a reply is sent as the text first and then one message per file: a picture
   (`png jpg jpeg gif webp bmp ico tiff heic`) as an image, anything else as a file. Every message of the reply is a
-  reply to the same message, in the thread if "Balas di thread" is ticked. The messages after the first carry the same
+  reply to the same message, in the thread if "Reply in thread" is ticked. The messages after the first carry the same
   idempotency key with a number, so a retry cannot post twice.
 - `lark-cli` takes a local file only as a path relative to its working directory, so each file is sent from its own folder.
-- Your line in the popup shows the text and one `📎 name` line per file, as "mengirim…" until Lark confirms.
+- Your line in the popup shows the text and one `📎 name` line per file, as "sending…" until Lark confirms.
 - If the text goes out and a file fails, the line of what did go out stays, the error shows, and only the files that
   were not sent come back under the box.
 - A Base record comment cannot carry a file: the paperclip is not shown there. Lark's own size limits apply, and its

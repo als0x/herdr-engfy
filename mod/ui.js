@@ -38,7 +38,7 @@ function chips(t, ctx) {
 }
 
 function row(t, it, ctx) {
-  const meta = [cleanText(it.meta, 60), it.count > 1 ? it.count + " pesan" : null].filter(Boolean).join(" · ");
+  const meta = [cleanText(it.meta, 60), it.count > 1 ? it.count + " messages" : null].filter(Boolean).join(" · ");
   const person = splitWho(it); // a Lark sender: bold, in the colour of their avatar, in the header line
   const author = splitAuthor(it); // a GitLab author, at the end of the meta line
   const body = cleanTitle(person ? person.text : it.title, person ? 110 : 90);
@@ -111,7 +111,7 @@ const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "�
 /** A turning braille spinner, drawn natively (no render per frame). */
 const spinner = (t) => div().w(14).flex_none().text_color(t.accent).frames(SPIN, 80);
 
-const sendingMark = (t) => h_flex().gap(4).items_center().text_color(t.dim).child(spinner(t)).child(div().child("mengirim…"));
+const sendingMark = (t) => h_flex().gap(4).items_center().text_color(t.dim).child(spinner(t)).child(div().child("sending…"));
 
 /** While a conversation loads: a spinner with what is being loaded, and three message-shaped placeholders that pulse. */
 function loadingBlock(t, label) {
@@ -153,7 +153,7 @@ function cardBlock(t, l, i, a) {
         .on_link_click((url, cx) => { a.openLink(url); cx.notify(); })));
 }
 
-/** A picture: a "Tampilkan" box first, the download only happens on that click. */
+/** A picture: a "Show" box first, the download only happens on that click. */
 function pictureBlock(t, l, key, n, ctx) {
   const st = ctx.images?.[l.id + ":" + key];
   const id = "img-" + l.id + "-" + n;
@@ -161,14 +161,14 @@ function pictureBlock(t, l, key, n, ctx) {
     return v_flex().gap(3)
       .child(div().id("img-open-" + id).cursor_pointer().on_click((_e, cx) => ctx.actions.openImage(st.path, cx))
         .child(image(st.path).max_w(240).max_h(240).rounded(6)))
-      .child(div().text_size(10).text_color(t.muted).child("klik untuk memperbesar"));
+      .child(div().text_size(10).text_color(t.muted).child("click to enlarge"));
   }
   return h_flex().gap(10).items_center().min_w(220).px(10).py(8).rounded(8).border(1).border_color(t.border)
     .child(v_flex().gap(2).flex_1()
-      .child(div().text_size(12).font_semibold().child("Gambar"))
-      .when(st?.state === "loading", (el) => el.child(div().text_size(11).text_color(t.muted).child("Mengunduh…")))
+      .child(div().text_size(12).font_semibold().child("Picture"))
+      .when(st?.state === "loading", (el) => el.child(div().text_size(11).text_color(t.muted).child("Downloading…")))
       .when(st?.state === "error", (el) => el.child(div().text_size(11).text_color(t.blocked).child(cleanText(st.error, 90)))))
-    .when(st?.state !== "loading", (el) => el.child(small(t, id, st?.state === "error" ? "Coba lagi" : "Tampilkan", (cx) => ctx.actions.showImage(l.id, key, cx))));
+    .when(st?.state !== "loading", (el) => el.child(small(t, id, st?.state === "error" ? "Try again" : "Show", (cx) => ctx.actions.showImage(l.id, key, cx))));
 }
 
 const fileLabel = (f) => [f.kind, f.name, f.duration].filter(Boolean).join(" · ");
@@ -181,11 +181,11 @@ function stamp(t, l) {
 }
 
 function linesNote(it, thread) {
-  if (it.source === "gitlab") return `Diskusi · ${it.lines.filter((l) => !l.root).length} komentar · dimuat dari GitLab saat popup dibuka, tidak disimpan`;
+  if (it.source === "gitlab") return `Discussion · ${it.lines.filter((l) => !l.root).length} comments · loaded from GitLab when the popup opened, not stored`;
   const n = it.lines.length;
-  const tail = "dimuat dari Lark saat popup dibuka, tidak disimpan";
-  if (thread) return `Thread · ${n} pesan · ${tail}`;
-  return (it.kind === "group" ? "Bukan thread · " : "") + `${n} pesan terakhir · ${tail}`;
+  const tail = "loaded from Lark when the popup opened, not stored";
+  if (thread) return `Thread · ${n} messages · ${tail}`;
+  return (it.kind === "group" ? "Not a thread · " : "") + `Last ${n} messages · ${tail}`;
 }
 
 /**
@@ -218,7 +218,7 @@ function menuIcon(t, l, i, ctx, color) {
 
 /**
  * One message. In a chat: others on the left with an avatar, mine on the right in the accent colour. In a thread
- * (ctx.thread) everything is on the left: the first message on top, then a "N balasan" rule, then the replies indented
+ * (ctx.thread) everything is on the left: the first message on top, then a "N replies" rule, then the replies indented
  * behind a rail. The message that made the item gets a ring.
  */
 function chatLine(t, l, i, ctx) {
@@ -242,16 +242,16 @@ function chatLine(t, l, i, ctx) {
         .on_link_click((url, cx) => { ctx.actions.openLink(url); cx.notify(); })))
     .when(Boolean(l.card), (el) => el.child(cardBlock(t, l, i, ctx.actions)))
     .children((l.images ?? []).map((key, n) => pictureBlock(t, l, key, n, ctx)))
-    .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · buka lewat Open")))
+    .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · use Open to see it")))
     .when(Boolean(icon), (el) => el.relative().pr(32).child(icon));
   // The message a reply goes to now (the latest one that is not mine, or the one chosen from its menu).
   const aimed = Boolean(ctx.reply?.targetId) && l.id === ctx.reply.targetId && !l.sending;
-  const aim = () => div().text_color(t.accent).child("↩ target balasan");
+  const aim = () => div().text_color(t.accent).child("↩ reply target");
   const meta = h_flex().gap(6).text_size(11).text_color(t.muted)
     .child(l.who || "—").child(stamp(t, l))
     .when(aimed, (el) => el.child(aim()))
     .when(Boolean(l.sending), (el) => el.child(sendingMark(t)))
-    .when(Boolean(l.hl), (el) => el.child(div().text_color(HIGHLIGHT).child(ctx.item.source === "gitlab" ? "● memicu item ini" : "● pesan yang memicu item ini")));
+    .when(Boolean(l.hl), (el) => el.child(div().text_color(HIGHLIGHT).child(ctx.item.source === "gitlab" ? "● triggered this item" : "● the message that triggered this item")));
   if (own) {
     return h_flex().id("ln-" + i).w_full().justify_end()
       .child(v_flex().gap(3).items_end().max_w("80%")
@@ -266,7 +266,7 @@ function chatLine(t, l, i, ctx) {
     .child(v_flex().gap(3).max_w("80%").child(meta).child(bubble));
   return v_flex().id("ln-" + i).gap(8)
     .when(thread && i === 1, (el) => el.child(h_flex().gap(8).items_center().text_size(11).text_color(t.muted)
-      .child(div().child((ctx.item.lines.length - 1) + (ctx.item.source === "gitlab" ? " komentar" : " balasan")))
+      .child(div().child((ctx.item.lines.length - 1) + (ctx.item.source === "gitlab" ? " comments" : " replies")))
       .child(div().flex_1().h(1).bg(t.border))))
     .child(row);
 }
@@ -305,7 +305,7 @@ function composer(t, r) {
     .track_focus(r.keyFocus)
     .on_key_down((e, cx) => r.onKey(e, cx))
     .child(h_flex().gap(6).items_center()
-      .child(div().flex_1().min_w(0).text_size(11).text_color(t.muted).truncate().child((r.to?.startsWith("Record:") ? "Komentar ke " : "Membalas ") + r.to))
+      .child(div().flex_1().min_w(0).text_size(11).text_color(t.muted).truncate().child((r.to?.startsWith("Record:") ? "Commenting on " : "Replying to ") + r.to))
       .when(r.explicit, (el) => el.child(div().id("pv-to-x").size(18).flex_none().flex().items_center().justify_center().rounded(4).cursor_pointer()
         .text_size(11).text_color(t.muted).hover((s) => s.bg(t.hover))
         .on_click((_e, cx) => { r.clearTarget(); cx.notify(); })
@@ -330,11 +330,11 @@ function composer(t, r) {
         .child(div().size(14).flex_none().rounded(3).border(1).border_color(r.inThread ? t.accent : t.dim)
           .bg(r.inThread ? t.accent : t.raised).flex().items_center().justify_center()
           .text_size(10).line_height("12px").font_semibold().text_color(t.accent_foreground).child(r.inThread ? "✓" : ""))
-        .child(div().text_size(11).text_color(t.foreground).child("Balas di thread"))
-        .child(div().text_size(11).text_color(t.muted).child(r.inThread ? "(balasan masuk ke thread)" : "(balasan biasa)"))))
+        .child(div().text_size(11).text_color(t.foreground).child("Reply in thread"))
+        .child(div().text_size(11).text_color(t.muted).child(r.inThread ? "(the reply goes into the thread)" : "(a plain reply)"))))
     .when(Boolean(r.note), (el) => el.child(div().text_size(11).text_color(t.muted).child(r.note)))
     .when(Boolean(status), (el) => el.child(div().text_size(11).text_color(color).child(
-      status.kind === "sending" ? "Mengirim…" : status.text)));
+      status.kind === "sending" ? "Sending…" : status.text)));
 }
 
 /**
@@ -362,12 +362,12 @@ export function previewView(ctx) {
     .when(Boolean(it.meta), (el) => el.child(div().text_size(12).text_color(t.muted).child(cleanText(it.meta, 120))))
     .child(
       v_flex().id("preview-body").flex_1().min_h(0).overflow_y_scrollbar().when(Boolean(ctx.scroll), (el) => el.track_scroll(ctx.scroll)).rounded(8).bg(t.raised).p(12).gap(10)
-        .when(Boolean(ctx.loading), (el) => el.child(loadingBlock(t, it.source === "gitlab" ? "Memuat komentar dari GitLab…" : "Memuat percakapan dari Lark…")))
-        .when(Boolean(ctx.loadError), (el) => el.child(div().text_size(11).text_color(t.blocked).child("Gagal memuat: " + cleanText(ctx.loadError, 160) + ". Tidak ada salinan tersimpan; Open membuka sumbernya.")))
+        .when(Boolean(ctx.loading), (el) => el.child(loadingBlock(t, it.source === "gitlab" ? "Loading comments from GitLab…" : "Loading the conversation from Lark…")))
+        .when(Boolean(ctx.loadError), (el) => el.child(div().text_size(11).text_color(t.blocked).child("Could not load: " + cleanText(ctx.loadError, 160) + ". No copy is stored; Open shows the source.")))
         .when(hasLines, (el) => el.children(it.lines.map((l, i) => chatLine(t, l, i, ctx))))
         .when(hasLines, (el) => el.child(div().text_size(11).text_color(t.muted).child(linesNote(it, ctx.thread))))
         .when(!hasLines && !ctx.loading && !ctx.loadError, (el) =>
-          el.child(div().text_size(12).text_color(t.muted).child(it.source === "lark" ? "Belum ada pesan di percakapan ini. Open menampilkan chat-nya." : "No further text. Use Open to see it in the source."))),
+          el.child(div().text_size(12).text_color(t.muted).child(it.source === "lark" ? "No messages in this conversation yet. Open shows the chat." : "No further text. Use Open to see it in the source."))),
     )
     .when(Boolean(ctx.reply), (el) => el.child(composer(t, ctx.reply)))
     .child(h_flex().gap(6).justify_end().flex_none()

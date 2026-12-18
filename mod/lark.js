@@ -30,19 +30,19 @@ export async function larkJson(exec, args, opts) {
   try {
     r = await (opts ? exec("lark-cli", args, opts) : exec("lark-cli", args));
   } catch (e) {
-    return { error: "lark-cli gagal dijalankan: " + (e?.message ?? e) };
+    return { error: "lark-cli could not be run: " + (e?.message ?? e) };
   }
   if (r.code !== 0) {
     // lark-cli reports API errors as JSON on stdout (e.g. missing scope) and leaves stderr empty.
     let reported = null;
     try { reported = JSON.parse(r.stdout)?.error?.message ?? null; } catch (_) { /* not JSON */ }
-    return { error: (r.stderr || "").trim() || reported || "lark-cli keluar dengan kode " + r.code };
+    return { error: (r.stderr || "").trim() || reported || "lark-cli exited with code " + r.code };
   }
   let json;
   try {
     json = JSON.parse(r.stdout);
   } catch (_) {
-    return { error: "keluaran lark-cli bukan JSON" };
+    return { error: "lark-cli output is not JSON" };
   }
   if (json && json.ok === false) return { error: String(json.error?.message ?? json.error ?? "lark-cli ok:false") };
   return { json };
@@ -53,7 +53,7 @@ export async function fetchSelfId(exec) {
   const { json, error } = await larkJson(exec, ["auth", "status"]);
   if (error) throw new Error(error);
   const id = json?.identities?.user?.openId;
-  if (!id) throw new Error("lark-cli belum login sebagai user (lark-cli auth login)");
+  if (!id) throw new Error("lark-cli is not logged in as a user (lark-cli auth login)");
   return id;
 }
 
@@ -95,14 +95,14 @@ export async function resolveBaseNames(exec, entries, cache = new Map()) {
   for (const entry of entries) {
     const token = baseToken(entry);
     if (!token) {
-      warnings.push(`lark_bases: "${entry}" bukan URL atau token Base`);
+      warnings.push(`lark_bases: "${entry}" is not a Base URL or token`);
       continue;
     }
     if (!cache.has(token)) {
       const { json, error } = await larkJson(exec, ["base", "+base-get", "--base-token", token, "--as", "user", "--format", "json"]);
       const name = json?.data?.base?.name;
       if (error || !name) {
-        warnings.push(`Base ${token} tidak bisa dibaca${error ? ": " + error : ""}`);
+        warnings.push(`Base ${token} could not be read${error ? ": " + error : ""}`);
         continue;
       }
       cache.set(token, name);
@@ -116,11 +116,11 @@ const MAX_LINES = 20;
 
 /**
  * The conversation's messages for the preview: oldest first, the newest MAX_LINES, each text capped.
- * `own` are the user's own messages in it: shown as "Kamu" for context, never counted or notified.
+ * `own` are the user's own messages in it: shown as "You" for context, never counted or notified.
  */
 function toLines(list, own = [], cap = MAX_LINES) {
   const line = (m, mine) => ({
-    id: m.message_id, who: mine ? "Kamu" : (m.sender?.name ?? ""), time: m.ms, ...parseMessage(m),
+    id: m.message_id, who: mine ? "You" : (m.sender?.name ?? ""), time: m.ms, ...parseMessage(m),
     ...(mine ? { own: true } : {}),
     ...(m.thread_id ? { thread: m.thread_id, tpos: Number(m.thread_message_position) } : {}),
   });
@@ -217,12 +217,12 @@ export function resolveGroups(chats, config) {
   const named = all ? [] : chats.filter((c) => lower.has(String(c.name).toLowerCase()));
   if (!all) {
     const found = new Set(named.map((c) => String(c.name).toLowerCase()));
-    for (const g of wanted) if (!found.has(g.toLowerCase())) warnings.push(`grup "${g}" tidak ditemukan di grup yang lo ikuti`);
+    for (const g of wanted) if (!found.has(g.toLowerCase())) warnings.push(`group "${g}" was not found among the groups you follow`);
   }
   const ordered = all ? chats : named;
   const namedIds = new Set(named.map((c) => c.chat_id));
   const others = all ? [] : chats.filter((c) => !namedIds.has(c.chat_id));
-  if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} grup dipilih, hanya ${MAX_GROUPS} yang dipantau`);
+  if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} groups selected, only ${MAX_GROUPS} are watched`);
   return {
     fetchIds: ordered.slice(0, MAX_GROUPS).map((c) => c.chat_id),
     mentionIds: others.map((c) => c.chat_id),
@@ -356,7 +356,7 @@ export async function fetchHistory(exec, item, selfId, opts = {}) {
     return { lines: build(root?.message && !inList ? [root.message] : [], root?.id), thread: true };
   }
   const chatId = /^lk:(?:dm|grp|base):(.+)$/.exec(String(item.id))?.[1];
-  if (!chatId) return { error: "Item ini bukan sebuah chat Lark" };
+  if (!chatId) return { error: "This item is not a Lark chat" };
   const { json, error } = await larkJson(exec, ["im", "+chat-messages-list", "--chat-id", chatId, "--order", "desc", "--page-size", String(MAX_LINES), "--no-reactions", "--as", "user", "--format", "json"]);
   if (error) return { error };
   const { theirs, mine } = split(json?.data?.messages ?? [], selfId);

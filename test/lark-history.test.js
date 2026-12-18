@@ -19,15 +19,15 @@ test("fetchHistory asks for the newest 20 messages of the chat the item id names
   }
 });
 
-test("fetchHistory returns lines oldest first, my messages as Kamu, deleted ones dropped", async () => {
+test("fetchHistory returns lines oldest first, my messages as You, deleted ones dropped", async () => {
   const { exec } = recorder(answer([
-    msg("m3", "2026-12-16 10:30", "Rina", "deploy jam 3"),
-    msg("m2", "2026-12-16 10:25", "me", "oke, PR gue tahan"),
-    msg("mx", "2026-12-16 10:22", "Rina", "salah kirim", { deleted: true }),
-    msg("m1", "2026-12-16 10:12", "Dimas", "staging masih merah?", { thread_id: "omt_1", thread_message_position: "1" }),
+    msg("m3", "2026-12-16 10:30", "Rina", "deploy at 3"),
+    msg("m2", "2026-12-16 10:25", "me", "ok, I am holding my PR"),
+    msg("mx", "2026-12-16 10:22", "Rina", "sent by mistake", { deleted: true }),
+    msg("m1", "2026-12-16 10:12", "Dimas", "is staging still red?", { thread_id: "omt_1", thread_message_position: "1" }),
   ]));
   const { lines } = await fetchHistory(exec, { id: "lk:grp:oc_1" }, SELF);
-  assert.deepEqual(lines.map((l) => [l.id, l.who, !!l.own]), [["m1", "Dimas", false], ["m2", "Kamu", true], ["m3", "Rina", false]]);
+  assert.deepEqual(lines.map((l) => [l.id, l.who, !!l.own]), [["m1", "Dimas", false], ["m2", "You", true], ["m3", "Rina", false]]);
   assert.deepEqual([lines[0].thread, lines[0].tpos], ["omt_1", 1]);
   assert.equal(lines[0].time, new Date(2026, 11, 16, 10, 12).getTime());
 });
@@ -36,13 +36,13 @@ test("fetchHistory keeps line breaks and up to 4000 characters, and splits cards
   const { exec } = recorder(answer([
     msg("m4", "2026-12-16 10:40", "Rina", '<video key="file_v3_x" name="demo.mov" duration="12s" cover_image_key="img_v3_c"/>', { msg_type: "media" }),
     msg("m3", "2026-12-16 10:30", "Dimas", "[Image: img_v3_aaa]", { msg_type: "image" }),
-    msg("m2", "2026-12-16 10:20", "Tabot", '<card title="Deploy selesai">\n- migrasi 3 dari 3\n- waktu 4m\n</card>', { msg_type: "interactive" }),
-    msg("m1", "2026-12-16 10:12", "Rina", "baris satu\nbaris dua " + "x".repeat(5000)),
+    msg("m2", "2026-12-16 10:20", "Tabot", '<card title="Deploy done">\n- migrations 3 of 3\n- time 4m\n</card>', { msg_type: "interactive" }),
+    msg("m1", "2026-12-16 10:12", "Rina", "line one\nline two " + "x".repeat(5000)),
   ]));
   const { lines } = await fetchHistory(exec, { id: "lk:dm:oc_1" }, SELF);
-  assert.ok(lines[0].text.startsWith("baris satu\nbaris dua "));
+  assert.ok(lines[0].text.startsWith("line one\nline two "));
   assert.equal([...lines[0].text].length, 4000);
-  assert.deepEqual(lines[1].card, { title: "Deploy selesai", md: "- migrasi 3 dari 3\n- waktu 4m" });
+  assert.deepEqual(lines[1].card, { title: "Deploy done", md: "- migrations 3 of 3\n- time 4m" });
   assert.deepEqual(lines[2].images, ["img_v3_aaa"]);
   assert.equal(lines[2].text, undefined);
   assert.deepEqual(lines[3].file, { kind: "Video", name: "demo.mov", duration: "12s" });
@@ -78,7 +78,7 @@ const threadWorld = ({ replies, rootId = "root", root, has_more = false, rootFai
 
 test("an item in a thread loads that thread only: the starting message from root_id, then the replies, the triggering one marked", async () => {
   const { exec, calls } = threadWorld({
-    replies: [tmsg("r2", "2026-12-16 10:30", "Rina", "deploy jam 3", 2), tmsg("r1", "2026-12-16 10:12", "me", "oke gue cek", 1), tmsg("r0", "2026-12-16 10:08", "Bayu", "maksudnya?", 0)],
+    replies: [tmsg("r2", "2026-12-16 10:30", "Rina", "deploy at 3", 2), tmsg("r1", "2026-12-16 10:12", "me", "ok I will check", 1), tmsg("r0", "2026-12-16 10:08", "Bayu", "what do you mean?", 0)],
     root: tmsg("root", "2026-12-16 10:05", "Nadia", "tanya", -1),
   });
   const r = await fetchHistory(exec, { id: "lk:grp:oc_1", url: THREAD_URL, latest: "r2" }, SELF);
@@ -86,7 +86,7 @@ test("an item in a thread loads that thread only: the starting message from root
   assert.deepEqual(calls.find((c) => c[0] === "api"), RAW_LIST);
   assert.deepEqual(calls.find((c) => c[1] === "+messages-mget"), ["im", "+messages-mget", "--message-ids", "root", "--no-reactions", "--as", "user", "--format", "json"]);
   assert.equal(r.thread, true);
-  assert.deepEqual(r.lines.map((l) => [l.id, l.who, !!l.own, !!l.hl]), [["root", "Nadia", false, false], ["r0", "Bayu", false, false], ["r1", "Kamu", true, false], ["r2", "Rina", false, true]]);
+  assert.deepEqual(r.lines.map((l) => [l.id, l.who, !!l.own, !!l.hl]), [["root", "Nadia", false, false], ["r0", "Bayu", false, false], ["r1", "You", true, false], ["r2", "Rina", false, true]]);
 });
 
 test("the thread is read without knowing the newest message id: the starting message does not depend on it", async () => {
@@ -132,7 +132,7 @@ test("if the starting message cannot be fetched the replies still show", async (
 });
 
 test("a thread longer than 20 messages keeps its starting message and the newest 19", async () => {
-  const replies = Array.from({ length: 30 }, (_, i) => tmsg("r" + (30 - i), "2026-12-16 11:" + String(59 - i).padStart(2, "0"), "Rina", "balasan " + (30 - i), 30 - i));
+  const replies = Array.from({ length: 30 }, (_, i) => tmsg("r" + (30 - i), "2026-12-16 11:" + String(59 - i).padStart(2, "0"), "Rina", "reply " + (30 - i), 30 - i));
   const { exec } = threadWorld({ replies, root: tmsg("root", "2026-12-16 10:00", "Nadia", "awal", -1), has_more: true });
   const { lines } = await fetchHistory(exec, { id: "lk:grp:oc_1", url: THREAD_URL, latest: "r30" }, SELF);
   assert.equal(lines.length, 20);
@@ -148,7 +148,7 @@ test("a thread that cannot be loaded is an error, not a fallback to the whole ch
 });
 
 test("an item outside a thread loads the last 20 channel messages, the triggering one marked, replies not mixed in", async () => {
-  const root = msg("o2", "2026-12-16 12:30", "Rina", "obrolan", { thread_id: "omt_9", thread_message_position: "-1", thread_replies: [tmsg("hidden", "2026-12-16 12:40", "Dimas", "balasan thread", 1)] });
+  const root = msg("o2", "2026-12-16 12:30", "Rina", "chat", { thread_id: "omt_9", thread_message_position: "-1", thread_replies: [tmsg("hidden", "2026-12-16 12:40", "Dimas", "thread reply", 1)] });
   const { exec, calls } = recorder(answer([root, msg("o1", "2026-12-16 12:10", "Budi", "satu")]));
   const r = await fetchHistory(exec, { id: "lk:grp:oc_1", url: "https://applink.larksuite.com/client/chat/open?openChatId=oc_1&position=12", latest: "o2" }, SELF);
   assert.equal(calls[0][1], "+chat-messages-list");
@@ -157,7 +157,7 @@ test("an item outside a thread loads the last 20 channel messages, the triggerin
 });
 
 test("outside a thread, without a stored message id, the newest message from someone else is the one marked", async () => {
-  const c = recorder(answer([msg("m2", "2026-12-16 10:30", "me", "balasan gue"), msg("m1", "2026-12-16 10:12", "Budi", "pesan budi")]));
+  const c = recorder(answer([msg("m2", "2026-12-16 10:30", "me", "my reply"), msg("m1", "2026-12-16 10:12", "Budi", "budi's message")]));
   const b = await fetchHistory(c.exec, { id: "lk:grp:oc_1" }, SELF);
   assert.deepEqual(b.lines.filter((l) => l.hl).map((l) => l.id), ["m1"]);
 });

@@ -17,7 +17,7 @@ const EMOJI = {
   坏笑: "😏", 哈欠: "🥱", 委屈: "🥺", 可怜: "🥺", 阴险: "😈", 吓: "😨", 惊恐: "😱", 鼓掌: "👏", 握手: "🤝",
   抱拳: "🙏", 拥抱: "🤗", 强: "👍", 赞: "👍", 弱: "👎", 差劲: "👎", 胜利: "✌️", 耶: "✌️", 拳头: "✊", 加油: "💪",
   爱心: "❤️", 心碎: "💔", 玫瑰: "🌹", 凋谢: "🥀", 礼物: "🎁", 蛋糕: "🎂", 咖啡: "☕", 啤酒: "🍺", 西瓜: "🍉",
-  图片: "[gambar]", 文件: "[file]", 视频: "[video]", 语音: "[suara]",
+  图片: "[picture]", 文件: "[file]", 视频: "[video]", 语音: "[voice]",
   吃瓜: "🍉", 太阳: "☀️", 月亮: "🌙", 闪电: "⚡", 便便: "💩", 猪头: "🐷", 捂脸: "🤦", 比心: "🫶",
 };
 
@@ -83,7 +83,7 @@ export function splitFences(text) {
 
 /**
  * Markdown as plain words, for the one-line list and the toast: bold, italic, strike and code marks, headings, quote
- * marks and backslash escapes dropped, a link shown as its words and a picture as "[gambar]". What is inside code is
+ * marks and backslash escapes dropped, a link shown as its words and a picture as "[picture]". What is inside code is
  * kept as it is, and arithmetic ("2 * 3"), snake_case and file globs ("*.json") are left alone.
  */
 export function plainMd(s) {
@@ -92,7 +92,7 @@ export function plainMd(s) {
   let t = String(s ?? "").replace(FENCE, (_m, inner) => stash(fenceParts(inner).code))
     .replace(/(`+)([\s\S]*?[^`])\1(?!`)/g, (_m, _tick, code) => stash(code.trim()));
   t = t.replace(/`+/g, "") // a code span cut off by a shortened title has no closing mark
-    .replace(/!\[[^\]]*\]\([^)]*\)/g, "[gambar]")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, "[picture]")
     .replace(/\[((?:\\.|[^\]])+)\]\([^)]*\)/g, "$1")
     .replace(/^\s{0,3}#{1,6}\s+/gm, "")
     .replace(/^\s{0,3}>\s?/gm, "")

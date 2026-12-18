@@ -29,7 +29,7 @@
 <p align="center">
   <img src="assets/readme/inbox-list.png" alt="The Inbox block in the herdr sidebar: an unread count, the filters All, GitLab, Lark and Needs me, then the list of items (names and text blurred), and a footer with the sync state" width="230">
   &nbsp;&nbsp;
-  <img src="assets/readme/popup.png" alt="The popup of a Lark group item: the conversation as bubbles with avatars (names and text blurred), a reply box with the Balas di thread checkbox, and the buttons Open, Done, Snooze 1h and Close" width="560">
+  <img src="assets/readme/popup.png" alt="The popup of a Lark group item: the conversation as bubbles with avatars (names and text blurred), a reply box with the Reply in thread checkbox, and the buttons Open, Done, Snooze 1h and Close" width="560">
   <br>
   <sub>The sidebar list and a popup, from the real app. Names and message text are blurred.</sub>
 </p>
@@ -58,7 +58,7 @@ Select the `main-inbox` layout in herdr-app. `scripts/install.sh` is safe to re-
 
 ## Quick start
 
-1. Install as above. The script ends with `terpasang. mod ter-reload otomatis; layout aktif harus main-inbox.`
+1. Install as above. The script ends with `installed. The mod reloads by itself; the active layout must be main-inbox.`
 2. The first poll after every start is **silent**: whatever is pending becomes the baseline, so you do not get a burst of toasts. Only what arrives afterwards notifies.
 3. Click an item. The popup loads the conversation, scrolls to the message that triggered the item and marks it read.
 4. Use *Open* for the source, *Done* to clear it, *Snooze 1h* to hide it for an hour. Press Enter in the reply box to send.
@@ -72,14 +72,14 @@ A thread popup is laid out like this (a sketch, not a screenshot):
  Nadia: tanya soal deploy
 ┌────────────────────────────────────────────────────────────┐
 │ (N) Nadia  10:05                                            │
-│     tanya soal deploy                                       │
-│ ── 2 balasan ───────────────────────────────────────────── │
+│     question about the deploy                               │
+│ ── 2 replies ───────────────────────────────────────────── │
 │   │ (B) Bayu  10:12                                         │
-│   │     oke, jam 3                                          │
-│   │ (D) Dimas  10:30   ● pesan yang memicu item ini         │
-│   │     jangan merge dulu                                   │
+│   │     ok, at 3                                            │
+│   │ (D) Dimas  10:30   ● the message that triggered this item         │
+│   │     do not merge yet                                    │
 └────────────────────────────────────────────────────────────┘
- Membalas Dimas                                [ balas…   ⏎ ]
+ Replying to Dimas                             [ reply…   ⏎ ]
  [ Open ] [ Done ] [ Snooze 1h ] [ Close ]
 ```
 
@@ -125,7 +125,7 @@ Every key, the levels, and the Lark Base setup are in [Configuration](docs/confi
 ## Safety
 
 - **Stored:** the list only (title up to 120 characters, source, link, ids and counts). herdr's `shared.json` is readable by every installed mod, so message bodies never go there.
-- **Temporary:** a Lark picture is downloaded only when you click *Tampilkan*, into a private folder, and deleted when the popup closes.
+- **Temporary:** a Lark picture is downloaded only when you click *Show*, into a private folder, and deleted when the popup closes.
 - **Writes:** only the reply box writes anything, and only when you press Enter. There is no confirmation and a sent message cannot be quietly taken back. Text only.
 - **Credentials:** the mod never sees a token. Authentication belongs to `glab` and `lark-cli`.
 
@@ -137,7 +137,6 @@ Every key, the levels, and the Lark Base setup are in [Configuration](docs/confi
 - A GitLab popup takes 2 to 4 s, because `glab` needs the login shell for its token. A Lark thread takes about 1.2 s.
 - GitLab comments are read-only; replying works for Lark and Lark Base only.
 - Lark approvals are not implemented: they need the `approval:task:read` scope that the workspace owner has to grant ([notes](docs/spike-results.md)).
-- Some interface labels are in Indonesian (*Kamu*, *Tampilkan*, *balasan*).
 
 ## Development
 

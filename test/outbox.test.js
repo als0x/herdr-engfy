@@ -3,14 +3,14 @@ import assert from "node:assert/strict";
 import { pendingLine, settle, drop } from "../mod/outbox.js";
 
 test("pendingLine is my own message, marked as being sent, with a unique id", () => {
-  const a = pendingLine(1, "oke gue cek", 1_000);
-  assert.deepEqual(a, { id: "pending-1", who: "Kamu", own: true, text: "oke gue cek", time: 1_000, sending: true });
+  const a = pendingLine(1, "ok I will check", 1_000);
+  assert.deepEqual(a, { id: "pending-1", who: "You", own: true, text: "ok I will check", time: 1_000, sending: true });
   assert.notEqual(pendingLine(2, "x", 1).id, a.id);
 });
 
 test("settle swaps the pending line for the confirmed one, in place", () => {
   const out = [pendingLine(1, "a", 1), pendingLine(2, "b", 2)];
-  const real = { id: "om_9", who: "Kamu", own: true, text: "a", time: 60_000 };
+  const real = { id: "om_9", who: "You", own: true, text: "a", time: 60_000 };
   const r = settle(out, "pending-1", real);
   assert.deepEqual(r.map((l) => l.id), ["om_9", "pending-2"]);
   assert.equal(r[0].sending, undefined);

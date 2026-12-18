@@ -69,7 +69,7 @@ test("a Lark chat message offers reply in a thread and reply, then the other mod
   for (const item of [grpItem, dmItem]) {
     const e = messageMenu(item, { id: "om_1" }, { mode: "chat", extra: "Assign ke agen\u2026" });
     assert.deepEqual(ids(e), ["thread", "reply", "external"], item.kind);
-    assert.deepEqual(e.map((x) => x.label), ["Balas di thread", "Balas", "Assign ke agen\u2026"]);
+    assert.deepEqual(e.map((x) => x.label), ["Reply in thread", "Reply", "Assign ke agen\u2026"]);
   }
 });
 

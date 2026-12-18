@@ -18,7 +18,7 @@ export function replyTarget(item) {
 export function replyLabel(item, line) {
   if (item.kind === "base") return "Record: " + cleanText(item.title, 70);
   const l = line ?? targetLine(item);
-  const what = l?.text ?? l?.card?.title ?? (l?.images ? "[gambar]" : l?.file ? `[${l.file.kind} ${l.file.name}]`.replace(" ]", "]") : "");
+  const what = l?.text ?? l?.card?.title ?? (l?.images ? "[picture]" : l?.file ? `[${l.file.kind} ${l.file.name}]`.replace(" ]", "]") : "");
   return cleanText(`${l?.who || "—"}: ${what}`, 60);
 }
 
@@ -49,7 +49,7 @@ async function chatReply(exec, item, text, { inThread, now, key, chat, attachmen
   const fail = (error) => {
     const unsent = { text: sent.text ? "" : text, attachments: attachments.filter((a) => !sent.files.includes(a)) };
     // lark-cli times are minute-precise: round down so my line sorts with the polled copy of the same message.
-    const line = sent.first ? { id: sent.first, who: "Kamu", own: true, text: withAttachments(sent.text ? text : "", sent.files), time: Math.floor(now / 60_000) * 60_000 } : undefined;
+    const line = sent.first ? { id: sent.first, who: "You", own: true, text: withAttachments(sent.text ? text : "", sent.files), time: Math.floor(now / 60_000) * 60_000 } : undefined;
     return { error, unsent, ...(line ? { line } : {}) };
   };
   if (text) {
@@ -66,7 +66,7 @@ async function chatReply(exec, item, text, { inThread, now, key, chat, attachmen
     sent.first ??= r.json?.data?.message_id ?? null;
   }
   return sent.first
-    ? { ok: true, line: { id: sent.first, who: "Kamu", own: true, text: withAttachments(text, attachments), time: Math.floor(now / 60_000) * 60_000 } }
+    ? { ok: true, line: { id: sent.first, who: "You", own: true, text: withAttachments(text, attachments), time: Math.floor(now / 60_000) * 60_000 } }
     : { ok: true };
 }
 
@@ -74,12 +74,12 @@ async function baseComment(exec, item, text, elements) {
   const resolved = await larkJson(exec, ["base", "+url-resolve", "--url", item.url, "--as", "user"]);
   if (resolved.error) return { error: resolved.error };
   const { base_token: base, table_id: table, record_id: record } = resolved.json?.data ?? {};
-  if (!base || !table || !record) return { error: "Link kartu ini bukan sebuah record Base" };
+  if (!base || !table || !record) return { error: "This card's link is not a Base record" };
   // The comment's block id needs a view; the first view of the table does (it only decides which view a mention opens).
   const views = await larkJson(exec, ["base", "+view-list", "--base-token", base, "--table-id", table, "--as", "user"]);
   if (views.error) return { error: views.error };
   const view = (views.json?.data?.views ?? []).map((v) => v.id ?? v.view_id).find((id) => typeof id === "string" && id);
-  if (!view) return { error: "Tabel ini tidak punya view yang bisa dibaca" };
+  if (!view) return { error: "This table has no readable view" };
   const posted = await larkJson(exec, [
     "drive", "+add-comment", "--doc", base, "--type", "bitable", "--block-id", `${table}!${record}!${view}`,
     "--content", JSON.stringify(elements ?? [{ type: "text", text }]), "--as", "user",
@@ -98,12 +98,12 @@ async function baseComment(exec, item, text, elements) {
 export async function sendReply(exec, item, text, opts = {}) {
   const body = String(text ?? "").trim();
   const attachments = opts.attachments ?? [];
-  if (!body && attachments.length === 0) return { error: "Tulis sesuatu dulu" };
+  if (!body && attachments.length === 0) return { error: "Write something first" };
   const mode = replyMode(item);
-  if (!mode) return { error: "Item ini tidak bisa dibalas" };
-  if (opts.target !== undefined && !isMessageId(opts.target)) return { error: "Pesan target tidak valid" };
+  if (!mode) return { error: "This item cannot be replied to" };
+  if (opts.target !== undefined && !isMessageId(opts.target)) return { error: "Invalid target message" };
   if (mode === "comment") {
-    return attachments.length ? { error: "Komentar record Base tidak bisa membawa lampiran" } : baseComment(exec, item, body, opts.elements);
+    return attachments.length ? { error: "A Base record comment cannot carry attachments" } : baseComment(exec, item, body, opts.elements);
   }
   return chatReply(exec, item, body, { inThread: Boolean(opts.inThread), now: opts.now ?? Date.now(), key: opts.key, chat: opts.chat?.trim(), attachments, target: opts.target });
 }

@@ -1,7 +1,7 @@
 // Messages I have sent from the popup, shown the moment Enter is pressed and settled when Lark answers. Pure.
 
 /** My message while it is on its way: shown at once, marked `sending`. */
-export const pendingLine = (n, text, now = Date.now()) => ({ id: "pending-" + n, who: "Kamu", own: true, text, time: now, sending: true });
+export const pendingLine = (n, text, now = Date.now()) => ({ id: "pending-" + n, who: "You", own: true, text, time: now, sending: true });
 
 /**
  * Lark answered: swap the pending line for the confirmed one in place, or, when there is none (a record comment

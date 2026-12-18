@@ -19,8 +19,8 @@ test("baseToken takes a token from a Base URL or a bare token", () => {
 });
 
 test("cardText flattens a card to one readable line", () => {
-  assert.equal(cardText(first.content), "Rina Sari mentioned you in a comment on Move invoice setting...: Feedback : cek lagi ya");
-  assert.equal(cardText(second.content), "Eka Putra commented on Migration Member Attributes: Sudah ter-cover");
+  assert.equal(cardText(first.content), "Rina Sari mentioned you in a comment on Move invoice setting...: Feedback : check again");
+  assert.equal(cardText(second.content), "Eka Putra commented on Migration Member Attributes: Already covered");
   assert.equal(cardText("plain text"), "plain text");
 });
 
@@ -54,7 +54,7 @@ test("parseDms: messages from a registered Base become one kind 'base' item, oth
   assert.equal(base.count, 2);
   assert.deepEqual(base.msgIds.sort(), ["om_b1", "om_b2"]);
   assert.equal(base.level, "notify");
-  assert.equal(base.title, "Board Backend Team: Eka Putra commented on Migration Member Attributes: Sudah ter-cover");
+  assert.equal(base.title, "Board Backend Team: Eka Putra commented on Migration Member Attributes: Already covered");
   assert.equal(base.url, "https://example.larksuite.com/record/REC222");
   assert.equal(items.find((i) => i.id === "lk:dm:oc_other_bot").kind, "dm");
 });

@@ -11,17 +11,17 @@ const KEY = /^img_[A-Za-z0-9_-]+$/;
  * @returns {Promise<{path: string} | {error: string}>} `path` is relative to the app folder, as image() wants it
  */
 export async function downloadImage(exec, appHome, messageId, key) {
-  if (!MESSAGE.test(String(messageId)) || !KEY.test(String(key))) return { error: "rujukan gambar tidak valid" };
+  if (!MESSAGE.test(String(messageId)) || !KEY.test(String(key))) return { error: "invalid picture reference" };
   const name = key + ".png";
   const dir = appHome + "/" + IMG_DIR;
   let r;
   try {
     // lark-cli writes --output relative to its working directory and only inside it, hence the cwd.
     const made = await exec("/bin/mkdir", ["-m", "700", "-p", "--", dir]);
-    if (made.code !== 0) return { error: (made.stderr || "").trim() || "folder gambar tidak bisa dibuat" };
+    if (made.code !== 0) return { error: (made.stderr || "").trim() || "the picture folder could not be created" };
     r = await exec("lark-cli", ["im", "+messages-resources-download", "--message-id", messageId, "--file-key", key, "--type", "image", "--output", name, "--as", "user", "--format", "json"], { cwd: dir });
   } catch (e) {
-    return { error: "lark-cli gagal dijalankan: " + (e?.message ?? e) };
+    return { error: "lark-cli could not be run: " + (e?.message ?? e) };
   }
   let json = null;
   try {
@@ -29,9 +29,9 @@ export async function downloadImage(exec, appHome, messageId, key) {
   } catch (_) {
     // reported below
   }
-  if (json?.ok === false) return { error: String(json.error?.message ?? "gagal mengunduh") };
-  if (r.code !== 0) return { error: (r.stderr || "").trim() || "lark-cli keluar dengan kode " + r.code };
-  if (!json?.data?.saved_path) return { error: "hasil unduhan tidak terbaca" };
+  if (json?.ok === false) return { error: String(json.error?.message ?? "download failed") };
+  if (r.code !== 0) return { error: (r.stderr || "").trim() || "lark-cli exited with code " + r.code };
+  if (!json?.data?.saved_path) return { error: "the download result could not be read" };
   return { path: IMG_DIR + "/" + (await fixExtension(exec, dir, name)) };
 }
 

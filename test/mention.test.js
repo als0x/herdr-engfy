@@ -4,18 +4,18 @@ import { mentionQuery, filterMembers, toChatText, toCommentElements, parseMember
 
 test("mentionQuery: an @ at the start or after a space, with what is typed after it up to the caret", () => {
   assert.deepEqual(mentionQuery("@ri", 3), { start: 0, query: "ri" });
-  assert.deepEqual(mentionQuery("tolong @rina sa", 15), { start: 7, query: "rina sa" });
-  assert.deepEqual(mentionQuery("halo @", 6), { start: 5, query: "" });
-  assert.deepEqual(mentionQuery("halo @ri dan lain", 8), { start: 5, query: "ri" }, "only what is before the caret");
+  assert.deepEqual(mentionQuery("please @rina sa", 15), { start: 7, query: "rina sa" });
+  assert.deepEqual(mentionQuery("okay @", 6), { start: 5, query: "" });
+  assert.deepEqual(mentionQuery("okay @ri and more", 8), { start: 5, query: "ri" }, "only what is before the caret");
 });
 
 test("mentionQuery: not a mention when the @ is inside a word, a new line or an address, or too far back", () => {
-  assert.equal(mentionQuery("kirim ke a@b.com", 16), null);
-  assert.equal(mentionQuery("halo\n@ri", 4), null, "caret before the @");
-  assert.equal(mentionQuery("@ri\nbaris dua", 13), null);
-  assert.equal(mentionQuery("@ri dan @ ", 10), null, "a space right after the @ ends it");
+  assert.equal(mentionQuery("send it to a@b.com", 18), null);
+  assert.equal(mentionQuery("okay\n@ri", 4), null, "caret before the @");
+  assert.equal(mentionQuery("@ri\nline two", 13), null);
+  assert.equal(mentionQuery("@ri and @ ", 10), null, "a space right after the @ ends it");
   assert.equal(mentionQuery("@" + "a".repeat(30), 31), null);
-  assert.equal(mentionQuery("tanpa", 5), null);
+  assert.equal(mentionQuery("plain", 5), null);
 });
 
 test("mentionQuery: an @ that is already a chip does not start a new one", () => {
@@ -43,24 +43,24 @@ test("filterMembers: nothing typed yet lists the first members", () => {
 const content = (text, ...tokens) => ({ text, tokens: tokens.map(([start, end, id, t]) => ({ range: { start, end }, token: { id, text: t } })) });
 
 test("toChatText: a chip becomes an <at> tag with the person's id and name, the rest stays as typed", () => {
-  const c = content("tolong @Rina Sari cek, lalu @Dimas ya", [7, 17, "ou_1", "@Rina Sari"], [28, 34, "ou_2", "@Dimas"]);
-  assert.equal(toChatText(c), 'tolong <at user_id="ou_1">Rina Sari</at> cek, lalu <at user_id="ou_2">Dimas</at> ya');
+  const c = content("please @Rina Sari look, and @Dimas ok", [7, 17, "ou_1", "@Rina Sari"], [28, 34, "ou_2", "@Dimas"]);
+  assert.equal(toChatText(c), 'please <at user_id="ou_1">Rina Sari</at> look, and <at user_id="ou_2">Dimas</at> ok');
 });
 
 test("toChatText: no chips is the text as it is; a name with markup characters is escaped; chips in any order", () => {
-  assert.equal(toChatText(content("halo\ndunia")), "halo\ndunia");
+  assert.equal(toChatText(content("hello\nworld")), "hello\nworld");
   assert.equal(toChatText(content("@A<b> x", [0, 5, "ou_9", "@A<b>"])), '<at user_id="ou_9">A&lt;b&gt;</at> x');
   const unordered = { text: "@A @B", tokens: [{ range: { start: 3, end: 5 }, token: { id: "ou_b", text: "@B" } }, { range: { start: 0, end: 2 }, token: { id: "ou_a", text: "@A" } }] };
   assert.equal(toChatText(unordered), '<at user_id="ou_a">A</at> <at user_id="ou_b">B</at>');
 });
 
 test("toCommentElements: text and mention_user parts for a Base record comment, empty text parts left out", () => {
-  const c = content("cek @Rina ya", [4, 9, "ou_1", "@Rina"]);
+  const c = content("see @Rina ok", [4, 9, "ou_1", "@Rina"]);
   assert.deepEqual(toCommentElements(c), [
-    { type: "text", text: "cek " }, { type: "mention_user", mention_user: "ou_1" }, { type: "text", text: " ya" },
+    { type: "text", text: "see " }, { type: "mention_user", mention_user: "ou_1" }, { type: "text", text: " ok" },
   ]);
   assert.deepEqual(toCommentElements(content("@Rina", [0, 5, "ou_1", "@Rina"])), [{ type: "mention_user", mention_user: "ou_1" }]);
-  assert.deepEqual(toCommentElements(content("saja")), [{ type: "text", text: "saja" }]);
+  assert.deepEqual(toCommentElements(content("plain")), [{ type: "text", text: "plain" }]);
 });
 
 test("parseMembers: people with an id, without me, name trimmed, duplicates once, sorted by name", () => {

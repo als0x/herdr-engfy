@@ -25,7 +25,7 @@ test("downloadImage stops at a folder it cannot make", async () => {
 test("downloadImage refuses ids that are not plain keys, before running anything", async () => {
   const { exec, calls } = recorder({ code: 0, stdout: okOut, stderr: "" });
   for (const [m, k] of [["om_a;rm", "img_1"], ["om_a", "../etc/passwd"], ["om_a", "file_v3_x"], ["", "img_1"], ["om_a", "img_1/../x"]]) {
-    assert.match((await downloadImage(exec, HOME, m, k)).error, /tidak valid/);
+    assert.match((await downloadImage(exec, HOME, m, k)).error, /invalid/);
   }
   assert.equal(calls.length, 0);
 });
@@ -36,9 +36,9 @@ test("downloadImage reports a lark-cli error, a failed exit and unreadable outpu
   const crash = recorder({ code: 2, stdout: "", stderr: "boom" });
   assert.deepEqual(await downloadImage(crash.exec, HOME, "om_a", "img_1"), { error: "boom" });
   const junk = recorder({ code: 0, stdout: "not json", stderr: "" });
-  assert.match((await downloadImage(junk.exec, HOME, "om_a", "img_1")).error, /tidak terbaca/);
+  assert.match((await downloadImage(junk.exec, HOME, "om_a", "img_1")).error, /could not be read/);
   const noPath = recorder({ code: 0, stdout: JSON.stringify({ ok: true, data: {} }), stderr: "" });
-  assert.match((await downloadImage(noPath.exec, HOME, "om_a", "img_1")).error, /tidak terbaca/);
+  assert.match((await downloadImage(noPath.exec, HOME, "om_a", "img_1")).error, /could not be read/);
 });
 
 test("sweepImages removes every file in the folder and survives a missing folder or a file that cannot go", async () => {
