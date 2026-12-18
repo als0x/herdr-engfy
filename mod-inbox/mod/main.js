@@ -1,10 +1,10 @@
-// Inbox: GitLab + Lark notifications in the sidebar. This file is the only one that talks to herdr;
+// Inbox: GitLab + Lark notifications in a side column. This file is the only one that talks to herdr;
 // everything else (config, store, poll, sources, formatting) is pure and unit-tested.
 import { View } from "gpui-kit";
 import { InputState, ScrollHandle } from "gpui-base";
 import {
   exec, theme, window, notify, setBadge, shared, setShared, run, nextCommand,
-  appHome, readTextFile, spaces, checking, props, openOverlay, closeOverlay, settings,
+  appHome, readTextFile, spaces, checking, props, openOverlay, closeOverlay, settings, layout,
 } from "herdr";
 import { readdir, unlink } from "fs/promises";
 import { parseConfig } from "./config.js";
@@ -24,11 +24,14 @@ import { matchSpace } from "./spaces.js";
 import { itemMenuProps, menuAt, messageMenu } from "./menu.js";
 import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
-import { inboxView, previewView, imageView } from "./ui.js";
+import { inboxView, railView, previewView, imageView } from "./ui.js";
+import { SIDE_ID, findNode, dockState, nextWidth, railCounts } from "./dock.js";
+import { parseQuery, matchItem } from "./search.js";
 import { MrTabs } from "./mrtabs.js";
 
 const STATE_KEY = "inbox.state";
 const LOCK_KEY = "inbox.lock";
+const WIDTH_KEY = "inbox.dockWidth";
 const TICK_MS = 1000;
 const SNOOZE_MS = 3600_000;
 // Where the message menu opens, as the part of the overlay spec it adds: under the icon pressed, else the app's default.
@@ -95,6 +98,9 @@ export default class Inbox extends View {
     sweepImages({ readdir, unlink }, appHome()); // pictures left behind by a popup that never closed cleanly
     run_("lark-cli", ["--version"]).catch(() => {}); // find node and lark-cli now, so the first popup is not the one that waits
     this.filter = "all";
+    this.query = "";
+    this.searchInput = InputState.new({ placeholder: "Search · gitlab:service:text · lark:chat:text" });
+    this.searchInput.on("change", (_e, cx) => { this.query = this.searchInput.value(); cx.notify(); });
     this.config = parseConfig(null).config;
     this.lastStart = 0;
     this.busy = false;
@@ -125,6 +131,7 @@ export default class Inbox extends View {
     else if (name === "sync") this.lastStart = 0;
     else if (name === "snooze" && first) putState(snooze(getState(), first.id, now + SNOOZE_MS));
     else if (name === "next" && first) this.openPreview(first.id);
+    else if (name === "toggle") this.toggleDock();
   }
 
   openPreview(id) {
@@ -626,22 +633,39 @@ export default class Inbox extends View {
     const st = getState();
     const lastSync = Math.max(0, ...Object.values(st.lastOk ?? {}));
     const spaceList = spaces();
-    return inboxView({
+    const dock = dockState(findNode(layout(), SIDE_ID));
+    const query = parseQuery(this.query);
+    const ctx = {
       theme: theme(),
       now,
+      dock,
+      rail: railCounts(selectItems(st, "all", now)),
+      search: { input: this.searchInput, active: this.query.trim() !== "" },
       filter: this.filter,
-      items: selectItems(st, this.filter, now),
+      items: selectItems(st, this.filter, now).filter((it) => matchItem(it, query)),
       unread: unreadCount(st, now),
       spaceFor: (it) => matchSpace(it.project ?? null, spaceList),
       footer: { lastSync, ...getStatus() },
       actions: {
         setFilter: (f) => { this.filter = f; },
         preview: (id) => this.openPreview(id),
+        toggleDock: () => this.toggleDock(),
+        clearSearch: () => { this.searchInput.set_value(""); this.query = ""; },
       },
-    });
+    };
+    return dock.collapsed ? railView(ctx) : inboxView(ctx);
+  }
+
+  /** Folds the right-hand column to a rail, or opens it at the width it had. Does nothing while the inbox sits in the left sidebar. */
+  toggleDock() {
+    const node = findNode(layout(), SIDE_ID);
+    if (!node) return;
+    if (!dockState(node).collapsed) setShared(WIDTH_KEY, node.size?.px);
+    run("layout.resize", { id: SIDE_ID, px: nextWidth(node, shared(WIDTH_KEY)) });
   }
 
   close() {
+    this.searchInput?.release();
     if (this.previewId) {
       sweepImages({ readdir, unlink }, appHome()); // the popup is closing: take its pictures off the disk
       this.scroll?.release();

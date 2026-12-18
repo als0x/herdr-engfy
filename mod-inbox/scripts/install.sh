@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Install the Inbox mod into herdr-app and add its block to the personal layout `main-inbox`.
+# Install the Inbox mod into herdr-app and add its column (on the right, foldable) to the personal layout `main-inbox`.
 #   scripts/install.sh              install / update
-#   scripts/install.sh --uninstall  remove the mod and the layout block (config.json is kept)
+#   scripts/install.sh --uninstall  remove the mod and the layout column (config.json is kept)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -11,25 +11,7 @@ MODE="${1:-install}"
 
 edit_layout() { # $1 = add | remove
   [ -f "$LAYOUT" ] || { echo "layout $LAYOUT not found; run: herdr-app do layout.clone '{\"name\":\"main\",\"as\":\"main-inbox\"}'" >&2; return 1; }
-  node - "$LAYOUT" "$1" <<'JS'
-const fs = require("fs");
-const [file, action] = process.argv.slice(2);
-const layout = JSON.parse(fs.readFileSync(file, "utf8"));
-const find = (n, id) => n && (n.id === id ? n : (n.children || []).map((c) => find(c, id)).find(Boolean));
-const col = find(layout, "sidebar-lists");
-if (!col) { console.error("sidebar-lists not found in the layout"); process.exit(1); }
-const has = col.children.some((c) => c.id === "inbox");
-if (action === "add" && !has) {
-  col.children.push({ id: "inbox", type: "block", content: { mod: "inbox" }, size: { weight: 1 }, min: 120 });
-} else if (action === "remove" && has) {
-  col.children = col.children.filter((c) => c.id !== "inbox");
-} else {
-  console.log("layout: no changes");
-  process.exit(0);
-}
-fs.writeFileSync(file, JSON.stringify(layout, null, 2) + "\n");
-console.log("layout: " + (action === "add" ? "inbox block added" : "inbox block removed"));
-JS
+  node "$HERE/scripts/layout-edit.js" "$LAYOUT" "$1"
 }
 
 if [ "$MODE" = "--uninstall" ]; then

@@ -36,7 +36,7 @@
 
 ## Why
 
-- **One list for two tools.** GitLab todos (review requested, mentioned, pipeline failed, assigned) and Lark DMs, groups and Base notifications sit in the same sidebar block, with an unread count on the Dock icon.
+- **One list for two tools.** GitLab todos (review requested, mentioned, pipeline failed, assigned) and Lark DMs, groups and Base notifications sit in the same list, in a column on the right of the window that folds to a thin rail, with an unread count on the Dock icon.
 - **You choose what makes noise.** Each kind is `notify`, `list` or `off`. Name the Lark groups that may interrupt you; the rest still show up, silently.
 - **Read in context.** A click opens a popup with the whole Lark thread or GitLab discussion, replies nested under their comment, and the message that triggered the item highlighted. A merge request also has Changes (the diff, file by file) and Pipeline (stages and job logs) tabs, read live from GitLab and never stored.
 - **Reply without switching.** Answer a Lark message (in the thread, if you want) or comment on a Lark Base record from the popup.
@@ -50,11 +50,11 @@ You need herdr-app with mod support, [`glab`](https://gitlab.com/gitlab-org/cli)
 ```sh
 git clone https://github.com/als0x/herdr-engfy.git && cd herdr-engfy
 herdr-app do layout.clone '{"name":"main","as":"main-inbox"}'   # once: shipped layouts are read-only
-scripts/install.sh                                              # copies the mod, adds the Inbox block to main-inbox
+scripts/install.sh                                              # copies the mod, adds the Inbox column (right side) to main-inbox
 $EDITOR ~/.config/herdr-app/inbox/config.json                   # set gitlab.host
 ```
 
-Select the `main-inbox` layout in herdr-app. `scripts/install.sh` is safe to re-run (the mod hot-reloads, so that is also how you update), and `scripts/install.sh --uninstall` removes the mod and the layout block but keeps your config.
+Select the `main-inbox` layout in herdr-app. `scripts/install.sh` is safe to re-run (the mod hot-reloads, so that is also how you update), and `scripts/install.sh --uninstall` removes the mod and the layout column but keeps your config. An older install put the block in the left sidebar: re-running the script moves it to the right.
 
 ## Quick start
 
@@ -63,7 +63,20 @@ Select the `main-inbox` layout in herdr-app. `scripts/install.sh` is safe to re-
 3. Click an item. The popup loads the conversation, scrolls to the message that triggered the item and marks it read.
 4. Use *Open* for the source, *Done* to clear it, *Snooze 1h* to hide it for an hour. Press Enter in the reply box to send.
 
-The command palette also has `Inbox: open next unread`, `Inbox: mark all read`, `Inbox: snooze 1h` and `Inbox: sync now`.
+**Search.** The box above the filters stays in view while the list scrolls. It filters the items already in the inbox (nothing is fetched or stored) and combines with the filter chips:
+
+| Type | Shows |
+|---|---|
+| `fix login` | any item with all those words in its title, meta line or project |
+| `gitlab:payments` | GitLab items whose project contains `payments` |
+| `gitlab:payments:invoice exports` | the same, with those words as well |
+| `lark:chat:alice` | Lark direct messages and groups with `alice` (`lark:dm:` and `lark:group:` pick one kind) |
+| `lark:base:refund` | Lark Base notifications with `refund` |
+| `lark:alice` | any Lark item with `alice` |
+
+The first part is case-insensitive, and the `✕` at the end of the box clears it.
+
+The command palette also has `Inbox: open next unread`, `Inbox: mark all read`, `Inbox: snooze 1h`, `Inbox: sync now` and `Inbox: fold or open the side column`. The `»` button in the Inbox header folds the column to a thin rail, and a click anywhere on the rail opens it again at the width it had. The rail shows a badge in the accent colour with the unread items that need you (a quiet one with the total when none do), then the unread count of GitLab and of Lark, each only when above zero.
 
 A thread popup is laid out like this (a sketch, not a screenshot):
 

@@ -28,7 +28,7 @@ export function button(t, id, label, primary, onClick) {
 }
 
 function chips(t, ctx) {
-  return h_flex().gap(6).px(12).pb(8).children(CHIPS.map((c) => {
+  return h_flex().gap(6).px(8).pb(8).children(CHIPS.map((c) => {
     const on = ctx.filter === c.key;
     return h_flex().id("chip-" + c.key).h(24).px(10).items_center().justify_center().rounded(12).cursor_pointer()
       .border(1).border_color(on ? t.accent : t.border)
@@ -45,7 +45,7 @@ function row(t, it, ctx) {
   const author = splitAuthor(it); // a GitLab author, at the end of the meta line
   const body = cleanTitle(person ? person.text : it.title, person ? 110 : 90);
   const textColor = it.read ? t.muted : t.foreground;
-  return h_flex().id("row-" + it.id).gap(10).px(12).py(10).border_b(1).border_color(t.border).cursor_pointer()
+  return h_flex().id("row-" + it.id).gap(6).px(8).py(10).border_b(1).border_color(t.border).cursor_pointer()
     .hover((s) => s.bg(t.hover))
     .on_click((_e, cx) => { ctx.actions.preview(it.id); cx.notify(); })
     .child(div().mt(5).size(7).rounded(4).flex_none().when(!it.read, (el) => el.bg(t.accent)))
@@ -72,9 +72,59 @@ function footer(t, ctx) {
     ...f.warnings.map((w) => cleanText(w, 80)),
     ...Object.entries(f.errors).map(([k, v]) => k + ": " + cleanText(v, 80)),
   ];
-  return v_flex().flex_none().px(12).py(7).gap(2).border_t(1).border_color(t.border).text_size(11).text_color(t.muted)
+  return v_flex().flex_none().px(8).py(7).gap(2).border_t(1).border_color(t.border).text_size(11).text_color(t.muted)
     .child(h_flex().justify_between().child(div().child(synced)).child(div().child("polling " + f.intervalSeconds + " s")))
     .children(notes.map((n) => div().truncate().text_color(t.blocked).child(n)));
+}
+
+const unreadBadge = (t, n) => h_flex().min_w(18).h(18).px(5).flex_none().items_center().justify_center().rounded(9).bg(t.accent)
+  .text_size(11).font_semibold().text_color(t.accent_foreground).child(String(n));
+
+// The fold button: » folds the right-hand column to a rail, « opens it again.
+const foldButton = (t, label, onClick) =>
+  h_flex().id("inbox-fold").size(22).flex_none().items_center().justify_center().rounded(5).cursor_pointer()
+    .text_size(14).text_color(t.muted).hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => { onClick(); cx.notify(); }).child(label);
+
+/** The search box, under the filter chips and above the list, outside what scrolls, so it stays in view. */
+function searchBox(t, ctx) {
+  const sr = ctx.search;
+  return div().px(8).py(8).border_t(1).border_color(t.border).child(
+    h_flex().h(28).pl(8).pr(4).items_center().gap(4).rounded(6).border(1).border_color(t.border).bg(t.raised)
+      .child(Input.new(sr.input).flex_1().min_w(0).h_full().text_size(12).text_color(t.foreground))
+      .when(sr.active, (el) => el.child(
+        div().id("search-clear").size(20).flex_none().flex().items_center().justify_center().rounded(5).cursor_pointer()
+          .text_size(12).text_color(t.muted).hover((s) => s.bg(t.hover))
+          .on_click((_e, cx) => { ctx.actions.clearSearch(); cx.notify(); }).child("✕"))),
+  );
+}
+
+// One source's unread count on the rail: its name small above the number.
+const railSource = (t, label, n) =>
+  v_flex().items_center().gap(1)
+    .child(div().text_size(9).text_color(t.muted).child(label))
+    .child(div().text_size(12).font_semibold().text_color(t.foreground).child(String(n)));
+
+/**
+ * The folded column. All of it opens the inbox again. It shows what is worth a look: a badge in the accent colour with the
+ * count that needs me, or a quiet one with the total when nothing does, then the unread count of each source that has any.
+ */
+export function railView(ctx) {
+  const t = ctx.theme;
+  const r = ctx.rail;
+  const urgent = r.needs > 0;
+  return v_flex().id("inbox-rail").size_full().min_h(0).items_center().gap(10).pt(10).cursor_pointer()
+    .hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => { ctx.actions.toggleDock(); cx.notify(); })
+    .child(div().size(22).flex().items_center().justify_center().text_size(14).text_color(t.muted).child("«"))
+    .when(r.total > 0, (el) => el.child(
+      h_flex().min_w(22).h(22).px(6).items_center().justify_center().rounded(11)
+        .bg(urgent ? t.accent : t.surface).border(1).border_color(urgent ? t.accent : t.border)
+        .text_size(11).font_semibold().text_color(urgent ? t.accent_foreground : t.muted)
+        .child(String(urgent ? r.needs : r.total)),
+    ))
+    .when(r.gitlab > 0, (el) => el.child(railSource(t, "GitLab", r.gitlab)))
+    .when(r.lark > 0, (el) => el.child(railSource(t, "Lark", r.lark)));
 }
 
 /** @param {any} ctx see main.js for its shape */
@@ -82,18 +132,17 @@ export function inboxView(ctx) {
   const t = ctx.theme;
   return v_flex().size_full().min_h(0)
     .child(
-      h_flex().items_center().gap(8).px(12).pt(10).pb(6)
+      h_flex().items_center().gap(8).px(8).pt(10).pb(6)
         .child(div().text_size(11).font_semibold().text_color(t.foreground).child("INBOX"))
-        .when(ctx.unread > 0, (el) => el.child(
-          h_flex().min_w(18).h(18).px(5).items_center().justify_center().rounded(9).bg(t.accent)
-            .text_size(11).font_semibold().text_color(t.accent_foreground).child(String(ctx.unread)),
-        )),
+        .when(ctx.unread > 0, (el) => el.child(unreadBadge(t, ctx.unread)))
+        .when(ctx.dock.docked, (el) => el.child(div().flex_1()).child(foldButton(t, "»", ctx.actions.toggleDock))),
     )
     .child(chips(t, ctx))
+    .child(searchBox(t, ctx))
     .child(
       v_flex().id("inbox-list").flex_1().min_h(0).overflow_y_scrollbar().border_t(1).border_color(t.border)
         .children(ctx.items.map((it) => row(t, it, ctx)))
-        .when(ctx.items.length === 0, (el) => el.child(div().p(16).text_size(12).text_color(t.muted).child("Nothing here"))),
+        .when(ctx.items.length === 0, (el) => el.child(div().p(16).text_size(12).text_color(t.muted).child(ctx.search.active ? "Nothing matches" : "Nothing here"))),
     )
     .child(footer(t, ctx));
 }
