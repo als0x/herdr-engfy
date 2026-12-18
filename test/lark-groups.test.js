@@ -14,7 +14,7 @@ test("resolveGroups: only the named groups are fetched, however far down the lis
   const chats = many(25, { 24: "backend" });
   const r = resolveGroups(chats, cfg({ filters: { lark_groups: ["backend"] } }));
   assert.deepEqual(r.fetchIds, ["oc_24"]);
-  assert.ok(!r.warnings.some((w) => /dipilih/.test(w)), "one named group is no reason to warn about too many named");
+  assert.ok(!r.warnings.some((w) => /selected/.test(w)), "one named group is no reason to warn about too many named");
 });
 
 test("resolveGroups: more than 20 named groups are cut to 20 with a warning", () => {
@@ -22,6 +22,15 @@ test("resolveGroups: more than 20 named groups are cut to 20 with a warning", ()
   const r = resolveGroups(chats, cfg({ filters: { lark_groups: chats.map((c) => c.name) } }));
   assert.equal(r.fetchIds.length, 20);
   assert.ok(r.warnings.some((w) => /20/.test(w)));
+});
+
+test("resolveGroups: a group cut off past 20 is still checked for messages that @ me ('*' and named alike)", () => {
+  const star = resolveGroups(many(25), cfg({ filters: { lark_groups: ["*"] } }));
+  assert.deepEqual(star.mentionIds, ["oc_20", "oc_21", "oc_22", "oc_23", "oc_24"]);
+  const chats = many(25);
+  const named = resolveGroups(chats, cfg({ filters: { lark_groups: chats.slice(0, 22).map((c) => c.name) } }));
+  assert.deepEqual(named.mentionIds, ["oc_20", "oc_21", "oc_22", "oc_23", "oc_24"], "two named ones past 20, and the three that are not named");
+  assert.deepEqual(resolveGroups(many(5), cfg({ filters: { lark_groups: ["*"] } })).mentionIds, [], "nothing cut, nothing extra");
 });
 
 test("resolveGroups: an empty lark_groups fetches no group at all", () => {

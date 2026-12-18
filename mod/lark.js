@@ -222,10 +222,11 @@ export function resolveGroups(chats, config) {
   const ordered = all ? chats : named;
   const namedIds = new Set(named.map((c) => c.chat_id));
   const others = all ? [] : chats.filter((c) => !namedIds.has(c.chat_id));
-  if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} groups selected, only ${MAX_GROUPS} are watched`);
+  if (ordered.length > MAX_GROUPS) warnings.push(`${ordered.length} groups selected, only ${MAX_GROUPS} are read in full (the others only for messages that @ you)`);
   return {
     fetchIds: ordered.slice(0, MAX_GROUPS).map((c) => c.chat_id),
-    mentionIds: others.map((c) => c.chat_id),
+    // a group cut off by MAX_GROUPS is not read in full, but a message in it that @ me must still show
+    mentionIds: [...ordered.slice(MAX_GROUPS), ...others].map((c) => c.chat_id),
     notifyIds: (all ? chats : named).map((c) => c.chat_id),
     warnings,
   };
