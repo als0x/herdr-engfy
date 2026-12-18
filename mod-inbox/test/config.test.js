@@ -170,3 +170,27 @@ test("preview_messages is how many messages a Lark popup loads: 20 by default, 1
     assert.match(warnings[0], /preview_messages/);
   }
 });
+
+test("gitlab_services_focus: empty by default, a list of project paths when given", () => {
+  assert.deepEqual(DEFAULTS.gitlab_services_focus, []);
+  const r = parse({ gitlab_services_focus: ["payments/api", " web/storefront ", "payments/api", "a/b/c"] });
+  assert.deepEqual(r.config.gitlab_services_focus, ["payments/api", "web/storefront", "a/b/c"]); // trimmed, no duplicates
+  assert.deepEqual(r.warnings, []);
+});
+
+test("gitlab_services_focus: entries that are not a group/project path are dropped with a warning", () => {
+  const r = parse({ gitlab_services_focus: ["payments/api", "justaname", "", 7, "a b/c", "x/../y"] });
+  assert.deepEqual(r.config.gitlab_services_focus, ["payments/api"]);
+  assert.equal(r.warnings.length, 1);
+  assert.match(r.warnings[0], /gitlab_services_focus/);
+});
+
+test("gitlab_services_focus: not a list falls back to empty with a warning, and at most 20 are kept", () => {
+  const r = parse({ gitlab_services_focus: "payments/api" });
+  assert.deepEqual(r.config.gitlab_services_focus, []);
+  assert.match(r.warnings[0], /gitlab_services_focus must be a list/);
+  const many = Array.from({ length: 25 }, (_, i) => "g/s" + i);
+  const m = parse({ gitlab_services_focus: many });
+  assert.equal(m.config.gitlab_services_focus.length, 20);
+  assert.match(m.warnings[0], /20/);
+});

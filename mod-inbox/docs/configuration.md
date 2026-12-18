@@ -22,6 +22,7 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | `item_menu` | Name of a mod to open from a message's menu in the popup. Empty (default) = no such entry. See [Message menu](#message-menu). |
 | `item_menu_label` | What that entry says. Default `More…`; 1 to 40 characters. |
 | `gitlab.host` | Your GitLab host, passed to `glab --hostname`. Empty uses glab's default host. |
+| `gitlab_services_focus` | Project paths (`group/project`, at most 20) whose open merge requests the **Services Focus** list shows under the All and GitLab tabs. Empty (default) = no such list. See [Services Focus](../README.md#services-focus). |
 | `sources.gitlab.<action>` | Level per GitLab todo `action_name`. Kinds not listed (e.g. `unmergeable`, `review_submitted`) are `list`. |
 | `sources.lark.dm / group / base / approval` | Level per Lark kind. |
 | `filters.gitlab_projects` | Only these projects (by name or `group/project`). Empty = all. |

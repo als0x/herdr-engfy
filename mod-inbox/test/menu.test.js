@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { itemMenuProps } from "../mod/menu.js";
+import { itemMenuProps, footerButtons, aboveAt } from "../mod/menu.js";
 
 const item = { id: "lk:grp:oc_1", source: "lark", kind: "group", url: "https://example.com/m/1", title: "secret title", meta: "secret meta" };
 const line = {
@@ -88,4 +88,36 @@ test("a message still being sent, or one without a Lark id, gets no reply entrie
     assert.deepEqual(ids(messageMenu(grpItem, { id }, { mode: "chat", extra: "Lainnya" })), ["external"], String(id));
   }
   assert.deepEqual(messageMenu(grpItem, { id: "om_1", sending: true }, { mode: "chat", extra: "Lainnya" }), []);
+});
+
+test("footerButtons: an item from the inbox keeps its buttons: Open, Go to space, Done, Snooze, Close", () => {
+  assert.deepEqual(footerButtons({ url: "u" }, { space: true, assign: true }), ["open", "space", "done", "snooze", "close"]);
+  assert.deepEqual(footerButtons({ url: "u" }, { space: false, assign: false }), ["open", "done", "snooze", "close"]);
+  assert.deepEqual(footerButtons({ url: null }, { space: false, assign: false }), ["done", "snooze", "close"]);
+});
+
+test("footerButtons: a merge request from Services Focus has Assign to agent, Open and Close, and nothing else", () => {
+  assert.deepEqual(footerButtons({ focus: true, url: "u" }, { space: true, assign: true }), ["assign", "open", "close"]);
+  assert.deepEqual(footerButtons({ focus: true, url: "u" }, { space: false, assign: false }), ["open", "close"]);
+  assert.deepEqual(footerButtons({ focus: true, url: null }, { space: false, assign: true }), ["assign", "close"]);
+});
+
+const btn = { x: 1329, y: 952, width: 91, height: 23 };
+
+test("aboveAt puts a popup of the given size above the button, its right edge on the button's right edge, with a 4 px gap", () => {
+  assert.deepEqual(aboveAt(btn, 1, { width: 440, height: 500 }), { x: 1329 + 91 - 440, y: 952 - 500 - 4 });
+});
+
+test("aboveAt scales the popup's size and the gap by the zoom, since the bounds are in zoomed pixels", () => {
+  assert.deepEqual(aboveAt(btn, 0.9, { width: 440, height: 500 }), { x: 1329 + 91 - 440 * 0.9, y: 952 - 500 * 0.9 - 4 * 0.9 });
+});
+
+test("aboveAt never starts left of or above the window", () => {
+  assert.deepEqual(aboveAt({ x: 100, y: 100, width: 50, height: 20 }, 1, { width: 440, height: 500 }), { x: 0, y: 0 });
+});
+
+test("aboveAt without usable bounds gives nothing, and a missing zoom counts as 1", () => {
+  assert.equal(aboveAt(null, 1, { width: 1, height: 1 }), undefined);
+  assert.equal(aboveAt({ x: NaN, y: 1, width: 1, height: 1 }, 1, { width: 1, height: 1 }), undefined);
+  assert.deepEqual(aboveAt(btn, undefined, { width: 440, height: 500 }), aboveAt(btn, 1, { width: 440, height: 500 }));
 });

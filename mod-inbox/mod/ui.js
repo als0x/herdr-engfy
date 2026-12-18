@@ -4,6 +4,7 @@ import { v_flex, h_flex, Input, TextView, Popover } from "gpui-base";
 import { cleanText, cleanTitle, linkHtml, splitFences } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
 import { fitBox } from "./img.js";
+import { footerButtons } from "./menu.js";
 import { tabBar, statusLine, diffChip, mrBody } from "./mrview.js";
 
 const CHIPS = [
@@ -16,14 +17,24 @@ const CHIPS = [
 // A label with a fixed line box so the text sits at the exact centre of its pill, whatever the font's metrics.
 const centered = (label) => div().text_size(11).line_height("14px").child(label);
 
-export function button(t, id, label, primary, onClick) {
+// The orange of Claude: the button that hands something to an agent.
+const CLAUDE_ORANGE = "#d97757";
+const CLAUDE_ORANGE_HOVER = "#e08a6c";
+
+/** @param {"orange"=} tint orange: the colour of the button that assigns to an agent (instead of the accent or the plain look) */
+export function button(t, id, label, primary, onClick, tint) {
+  const orange = tint === "orange";
+  let from = null; // the button's place, for a popup that opens beside it (onClick gets it as its second argument)
   return h_flex().id(id).h(26).px(10).flex_none().items_center().justify_center().rounded(6).cursor_pointer()
     .border(1)
-    .border_color(primary ? t.accent : t.border)
-    .bg(primary ? t.accent : t.surface)
-    .text_color(primary ? t.accent_foreground : t.foreground)
-    .hover((s) => s.bg(primary ? t.accent : t.hover))
-    .on_click((_e, cx) => { onClick(cx); cx.notify(); })
+    .border_color(orange ? CLAUDE_ORANGE : primary ? t.accent : t.border)
+    .bg(orange ? CLAUDE_ORANGE : primary ? t.accent : t.surface)
+    .text_color(orange ? "#ffffff" : primary ? t.accent_foreground : t.foreground)
+    .hover((s) => s.bg(orange ? CLAUDE_ORANGE_HOVER : primary ? t.accent : t.hover))
+    .when(orange, (el) => el.font_semibold())
+    .on_mouse_move((e) => { from = e.bounds ?? from; })
+    .on_mouse_down("left", (e) => { from = e.bounds ?? from; })
+    .on_click((_e, cx) => { onClick(cx, from); cx.notify(); })
     .child(centered(label));
 }
 
@@ -34,7 +45,7 @@ function chips(t, ctx) {
       .border(1).border_color(on ? t.accent : t.border)
       .bg(on ? t.accent : t.surface)
       .text_color(on ? t.accent_foreground : t.foreground)
-      .on_click((_e, cx) => { ctx.actions.setFilter(c.key); cx.notify(); })
+      .on_click((_e, cx) => { ctx.actions.setFilter(c.key, cx); cx.notify(); })
       .child(centered(c.label));
   }));
 }
@@ -127,15 +138,70 @@ export function railView(ctx) {
     .when(r.lark > 0, (el) => el.child(railSource(t, "Lark", r.lark)));
 }
 
+// One merge request of the Services Focus list: its title, then !iid, the author and how long ago it was updated.
+function focusRow(t, r, f) {
+  const where = f.showService ? f.labelOf(r.project) : "";
+  const meta = [where, "!" + r.ref.iid, cleanText(r.author, 30), ago(r.time, f.now)].filter(Boolean).join(" · ");
+  return v_flex().id("fm-" + r.id).gap(3).px(8).py(8).border_b(1).border_color(t.border).cursor_pointer()
+    .hover((s) => s.bg(t.hover))
+    .on_click((_e, cx) => { f.open(r); cx.notify(); })
+    .child(h_flex().gap(6).items_start()
+      .when(r.draft, (el) => el.child(div().flex_none().mt(2).px(5).rounded(4).border(1).border_color(t.border).text_size(10).text_color(t.muted).child("Draft")))
+      .child(div().flex_1().min_w(0).text_size(13).text_color(t.foreground).child(cleanTitle(r.title, 90))))
+    .child(h_flex().gap(6).text_size(11).text_color(t.muted)
+      .child(div().flex_1().min_w(0).truncate().child(meta))
+      .when(r.conflict, (el) => el.child(div().flex_none().text_color(t.blocked).child("Conflict"))));
+}
+
+/** The bar between the two halves: drag it up or down. A thin line, thicker where the pointer is. */
+function splitBar(t, f) {
+  return h_flex().id("focus-split").h(8).w_full().flex_none().items_center().cursor_row_resize().hover((s) => s.bg(t.hover))
+    .on_mouse_down("left", (e, cx) => { f.startDrag(e.position.y); cx.notify(); })
+    .child(div().h(1).w_full().bg(t.border));
+}
+
+/** The lower half of the GitLab tab: the open merge requests of the services in `gitlab_services_focus`, behind a dropdown. */
+function focusView(t, ctx) {
+  const f = ctx.focus;
+  const current = f.selected === "all" ? "All" : f.services.find((s) => s.path === f.selected)?.label ?? "All";
+  const trigger = h_flex().id("focus-dd").h(28).px(8).items_center().justify_between().gap(6).rounded(6).border(1).border_color(t.border).bg(t.raised)
+    .cursor_pointer().text_size(12).text_color(t.foreground).hover((s) => s.bg(t.hover))
+    .child(div().flex_1().min_w(0).truncate().child(current))
+    .child(div().flex_none().text_color(t.muted).child("\u25be"));
+  const entries = [{ path: "all", label: "All" }, ...f.services];
+  const body = v_flex().id("focus-dd-body").w(240).p(5).gap(1).rounded(10).border(1).border_color(t.border).bg(t.popover ?? t.raised)
+    .children(entries.map((e, i) =>
+      h_flex().id("focus-opt-" + i).h(30).px(10).items_center().rounded(6).cursor_pointer().text_size(13)
+        .text_color(e.path === f.selected ? t.accent : t.foreground).hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => { f.select(e.path); f.setOpen(false); cx.notify(); })
+        .child(div().truncate().child(e.label))));
+  const labelOf = (path) => f.services.find((s) => s.path === path)?.label ?? path;
+  const rowCtx = { now: ctx.now, open: f.openMr, showService: f.selected === "all" && f.services.length > 1, labelOf };
+  return v_flex().min_h(0)
+    .when(f.height != null, (el) => el.h(f.height).flex_none())
+    .when(f.height == null, (el) => el.flex_1())
+    .child(div().px(8).pt(6).pb(6).text_size(11).font_semibold().text_color(t.foreground).child("Services Focus"))
+    .child(div().px(8).pb(6).h(34).flex_none().child(
+      Popover.new("focus-pop").open(f.open).on_open_change((open, cx) => { f.setOpen(open); cx.notify(); })
+        .trigger(trigger).content(body)))
+    .child(
+      v_flex().id("focus-list").flex_1().min_h(0).overflow_y_scrollbar().border_t(1).border_color(t.border)
+        .children(f.rows.map((r) => focusRow(t, r, rowCtx)))
+        .when(f.loading && f.rows.length === 0, (el) => el.child(h_flex().gap(8).p(12).items_center().text_size(12).text_color(t.muted).child(spinner(t)).child(div().child("Loading merge requests\u2026"))))
+        .when(!f.loading && f.rows.length === 0 && f.errors.length === 0, (el) => el.child(div().p(12).text_size(12).text_color(t.muted).child("No open merge requests")))
+        .children(f.errors.map((e) => div().px(12).py(6).text_size(11).text_color(t.blocked).child(labelOf(e.path) + ": " + cleanText(e.error, 100)))),
+    );
+}
+
 /** @param {any} ctx see main.js for its shape */
 export function inboxView(ctx) {
   const t = ctx.theme;
-  return v_flex().size_full().min_h(0)
+  const top = v_flex().flex_1().min_h(0)
     .child(
       h_flex().items_center().gap(8).px(8).pt(10).pb(6)
-        .child(div().text_size(11).font_semibold().text_color(t.foreground).child("INBOX"))
+        .child(div().text_size(11).font_semibold().text_color(t.foreground).child("EngFy"))
         .when(ctx.unread > 0, (el) => el.child(unreadBadge(t, ctx.unread)))
-        .when(ctx.dock.docked, (el) => el.child(div().flex_1()).child(foldButton(t, "»", ctx.actions.toggleDock))),
+        .when(ctx.dock.docked, (el) => el.child(div().flex_1()).child(foldButton(t, "\u00bb", ctx.actions.toggleDock))),
     )
     .child(chips(t, ctx))
     .child(searchBox(t, ctx))
@@ -143,7 +209,14 @@ export function inboxView(ctx) {
       v_flex().id("inbox-list").flex_1().min_h(0).overflow_y_scrollbar().border_t(1).border_color(t.border)
         .children(ctx.items.map((it) => row(t, it, ctx)))
         .when(ctx.items.length === 0, (el) => el.child(div().p(16).text_size(12).text_color(t.muted).child(ctx.search.active ? "Nothing matches" : "Nothing here"))),
-    )
+    );
+  const f = ctx.focus;
+  return v_flex().id("inbox-root").size_full().min_h(0)
+    .on_size_change((size, cx) => { if (ctx.actions.setColumnHeight(size.height)) cx.notify(); })
+    .on_window_mouse_move((e, cx) => { if (f && f.drag(e.position.y, e.pressed_button === "left")) cx.notify(); })
+    .on_window_mouse_up("left", (_e, cx) => { if (f && f.endDrag()) cx.notify(); })
+    .child(top)
+    .when(Boolean(f), (el) => el.child(splitBar(t, f)).child(focusView(t, ctx)))
     .child(footer(t, ctx));
 }
 
@@ -430,11 +503,14 @@ export function previewView(ctx) {
     ))
     .when(Boolean(ctx.reply), (el) => el.child(composer(t, ctx.reply)))
     .child(h_flex().gap(6).justify_end().flex_none()
-      .when(Boolean(it.url), (b) => b.child(button(t, "pv-open", "Open", true, () => a.open(it.id))))
-      .when(Boolean(ctx.space), (b) => b.child(button(t, "pv-go", "Go to space", false, () => a.goSpace(ctx.space))))
-      .child(button(t, "pv-done", "Done", false, () => a.done(it.id)))
-      .child(button(t, "pv-snooze", "Snooze 1h", false, () => a.snooze(it.id)))
-      .child(button(t, "pv-close", "Close", false, () => a.close())));
+      .children(footerButtons(it, { space: Boolean(ctx.space), assign: Boolean(ctx.assignLabel) }).map((id) => ({
+        assign: () => button(t, "pv-assign", ctx.assignLabel, false, (_cx, from) => a.assign(from), "orange"),
+        open: () => button(t, "pv-open", "Open", true, () => a.open(it.id)),
+        space: () => button(t, "pv-go", "Go to space", false, () => a.goSpace(ctx.space)),
+        done: () => button(t, "pv-done", "Done", false, () => a.done(it.id)),
+        snooze: () => button(t, "pv-snooze", "Snooze 1h", false, () => a.snooze(it.id)),
+        close: () => button(t, "pv-close", "Close", false, () => a.close()),
+      })[id]())));
 }
 
 /** A picture shown as large as the dialog allows. Clicking it, or Close, dismisses the dialog (Esc does too). */

@@ -79,6 +79,14 @@ Select the `main-inbox` layout in herdr-app. `scripts/install.sh` is safe to re-
 
 The first part is case-insensitive, and the `✕` at the end of the box clears it.
 
+**Services Focus.** Under the All and GitLab tabs (not Lark) the column splits in two. The upper half is the list above; the lower half, **Services Focus**, lists the open merge requests (drafts too, marked) of the services you name in `config.json`, newest update first. A dropdown picks *All* or one service; each row shows `!iid`, the author, the age and `Conflict` when the branch cannot merge. A click opens the same popup as an item (Conversation, Changes, Pipeline). Drag the bar between the halves to resize them; the share is remembered.
+
+```json
+{ "gitlab_services_focus": ["payments/api", "web/storefront"] }
+```
+
+Entries are `group/project` paths, at most 20. With none, the lower half is not shown at all. The merge requests are read (never changed) while the GitLab tab is showing, on every poll interval, and are kept in memory only.
+
 The command palette also has `Inbox: open next unread`, `Inbox: mark all read`, `Inbox: snooze 1h`, `Inbox: sync now` and `Inbox: fold or open the side column`. The `»` button in the Inbox header folds the column to a thin rail, and a click anywhere on the rail opens it again at the width it had. The rail shows a badge in the accent colour with the unread items that need you (a quiet one with the total when none do), then the unread count of GitLab and of Lark, each only when above zero.
 
 A thread popup is laid out like this (a sketch, not a screenshot):

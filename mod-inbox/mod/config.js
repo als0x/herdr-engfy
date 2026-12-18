@@ -3,6 +3,8 @@
 const LEVELS = ["notify", "list", "off"];
 const MIN_INTERVAL = 5;
 const MAX_PREVIEW = 50; // the most Lark returns for one page of messages
+const MAX_SERVICES = 20; // gitlab_services_focus: one GitLab call per service on every refresh
+const PROJECT_PATH = /^[A-Za-z0-9_.-]+(\/[A-Za-z0-9_.-]+)+$/;
 
 export const DEFAULTS = {
   interval_seconds: 45,
@@ -10,6 +12,7 @@ export const DEFAULTS = {
   item_menu: "", // the name of a mod to open from a message's menu in the popup; empty = no such entry
   item_menu_label: "More\u2026", // what that entry says
   gitlab: { host: "" },
+  gitlab_services_focus: [], // project paths (group/project) whose open merge requests the GitLab tab lists; empty = no such list
   sources: {
     gitlab: {
       review_requested: "notify",
@@ -96,6 +99,24 @@ export function parseConfig(text) {
     else if ("host" in raw.gitlab) {
       if (typeof raw.gitlab.host === "string") config.gitlab.host = raw.gitlab.host;
       else warnings.push("gitlab.host must be a string, using the default");
+    }
+  }
+
+  if ("gitlab_services_focus" in raw) {
+    const v = raw.gitlab_services_focus;
+    if (!Array.isArray(v)) {
+      warnings.push("gitlab_services_focus must be a list of project paths such as group/project, using the default");
+    } else {
+      const ok = [];
+      let skipped = 0;
+      for (const e of v) {
+        const path = typeof e === "string" ? e.trim() : "";
+        if (!PROJECT_PATH.test(path) || path.split("/").some((part) => part === "." || part === "..")) skipped++;
+        else if (!ok.includes(path)) ok.push(path);
+      }
+      if (skipped) warnings.push("gitlab_services_focus: " + skipped + " entries are not a project path such as group/project, skipped");
+      if (ok.length > MAX_SERVICES) warnings.push("gitlab_services_focus keeps the first " + MAX_SERVICES + " services");
+      config.gitlab_services_focus = ok.slice(0, MAX_SERVICES);
     }
   }
 

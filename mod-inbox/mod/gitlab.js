@@ -250,3 +250,45 @@ export function gitlabSource(exec) {
     fetch: (_since, config) => fetchTodos(exec, config),
   };
 }
+
+/**
+ * The open merge requests of one project as popup-ready items (the shape the popup takes for a todo, plus `focus: true`:
+ * these are a work list, not notifications, so they have no unread state and no Done or Snooze).
+ * @param {any} list the answer of `projects/:path/merge_requests`
+ */
+export function parseMrs(list, path) {
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const m of list) {
+    if (!m || typeof m !== "object" || m.state !== "opened") continue;
+    if (!Number.isInteger(m.project_id) || !Number.isInteger(m.iid)) continue;
+    const author = typeof m.author?.name === "string" ? m.author.name : "";
+    const time = Date.parse(m.updated_at);
+    out.push({
+      id: "fm:" + m.project_id + ":" + m.iid,
+      source: "gitlab",
+      kind: "merge_request",
+      title: typeof m.title === "string" ? m.title : "",
+      meta: [path, author].filter(Boolean).join(" · "),
+      author,
+      url: typeof m.web_url === "string" ? m.web_url : null,
+      time: Number.isFinite(time) ? time : 0,
+      level: "list",
+      project: path,
+      ref: { project: m.project_id, kind: "merge_requests", iid: m.iid, note: null },
+      focus: true,
+      read: true,
+      draft: m.draft === true,
+      conflict: m.has_conflicts === true,
+    });
+  }
+  return out;
+}
+
+/** The open merge requests of a project, newest update first (at most 100). A failure is an error, not an empty list. */
+export async function fetchServiceMrs(exec, config, path) {
+  const r = await glabJson(exec, config, "projects/" + encodeURIComponent(path) + "/merge_requests?state=opened&order_by=updated_at&sort=desc&per_page=100");
+  if (r.error) return { error: r.error };
+  if (!Array.isArray(r.json)) return { error: "GitLab did not answer with a list of merge requests" };
+  return { mrs: parseMrs(r.json, path) };
+}

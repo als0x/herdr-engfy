@@ -12,7 +12,7 @@ import { emptyState, loadState, markRead, markAllRead, markDone, snooze, selectI
 import { runCycle, applyResults } from "./poll.js";
 import { tryAcquire } from "./lock.js";
 import { wrapExec, withDirectLark } from "./shell.js";
-import { gitlabSource, fetchDiscussion } from "./gitlab.js";
+import { gitlabSource, fetchDiscussion, fetchServiceMrs } from "./gitlab.js";
 import { downloadImage, sweepImages } from "./img.js";
 import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark.js";
 import { replyMode, replyTarget, replyLabel, defaultInThread, sendReply } from "./reply.js";
@@ -21,12 +21,13 @@ import { memberMode, fetchMembers, searchPeople } from "./members.js";
 import { addAttachments, parsePicked, withAttachments } from "./attach.js";
 import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
-import { itemMenuProps, menuAt, messageMenu } from "./menu.js";
+import { itemMenuProps, menuAt, messageMenu, aboveAt } from "./menu.js";
 import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
 import { inboxView, railView, previewView, imageView } from "./ui.js";
 import { SIDE_ID, findNode, dockState, nextWidth, railCounts } from "./dock.js";
 import { parseQuery, matchItem } from "./search.js";
+import { FOCUS_ALL, serviceLabels, pickRows, splitHeight, fracFromDrag, cleanFrac, focusVisible } from "./focus.js";
 import { MrTabs } from "./mrtabs.js";
 
 const STATE_KEY = "inbox.state";
@@ -35,6 +36,8 @@ const WIDTH_KEY = "inbox.dockWidth";
 const TICK_MS = 1000;
 const SNOOZE_MS = 3600_000;
 // Where the message menu opens, as the part of the overlay spec it adds: under the icon pressed, else the app's default.
+// The size (logical px) of the popup of the `item_menu` mod when it opens from the Assign to agent button.
+const ASSIGN_POPUP = { width: 440, height: 500 };
 const place = (from) => {
   const at = menuAt(from, Number(settings()?.zoom));
   return at ? { at } : {};
@@ -46,6 +49,7 @@ const getState = () => {
 };
 const putState = (s) => setShared(STATE_KEY, s);
 const STATUS_KEY = "inbox.status";
+const FRAC_KEY = "inbox.focusFrac"; // the lower half's share of the column: a layout preference, no message data
 const TRACE_KEY = "inbox.trace";
 const SCROLL_SETTLE_MS = 800;
 const timedStep = async (trace, name, fn) => {
@@ -90,6 +94,7 @@ export default class Inbox extends View {
     }
     if (p?.preview) {
       this.previewId = p.preview;
+      this.mrItem = p.mr ?? null; // a merge request from Services Focus: not in the inbox state, so it comes with the props
       this.overlayId = p.overlay;
       this.setupPreview(cx);
       return;
@@ -99,6 +104,17 @@ export default class Inbox extends View {
     run_("lark-cli", ["--version"]).catch(() => {}); // find node and lark-cli now, so the first popup is not the one that waits
     this.filter = "all";
     this.query = "";
+    // Services Focus (GitLab tab): in memory only, read while that tab is open.
+    this.focusSel = FOCUS_ALL;
+    this.focusData = {}; // project path -> {state: "loading"|"ok"|"error", mrs?, error?}
+    this.focusServices = [];
+    this.focusOpen = false;
+    this.focusBusy = false;
+    this.focusDirty = true;
+    this.focusAt = 0;
+    this.focusFrac = cleanFrac(shared(FRAC_KEY));
+    this.colH = 0; // the column's height in px, reported by the layout
+    this.dragFrom = null; // {y, frac} while the divider is being dragged
     this.searchInput = InputState.new({ placeholder: "Search · gitlab:service:text · lark:chat:text" });
     this.searchInput.on("change", (_e, cx) => { this.query = this.searchInput.value(); cx.notify(); });
     this.config = parseConfig(null).config;
@@ -134,6 +150,10 @@ export default class Inbox extends View {
     else if (name === "toggle") this.toggleDock();
   }
 
+  previewItem() {
+    return this.mrItem ?? getState().items[this.previewId] ?? null;
+  }
+
   openPreview(id) {
     putState(markRead(getState(), id));
     const it = getState().items[id];
@@ -151,7 +171,7 @@ export default class Inbox extends View {
    * The reply box appears when the history is known, because only then is the message being replied to.
    */
   setupPreview(cx) {
-    const it = getState().items[this.previewId];
+    const it = this.previewItem();
     this.replyMode = null;
     this.replyReady = false;
     this.outbox = []; // what I sent from this popup, shown after the loaded history
@@ -474,7 +494,7 @@ export default class Inbox extends View {
 
   renderPreview() {
     const now = Date.now();
-    const it = getState().items[this.previewId] ?? null;
+    const it = this.previewItem();
     const dismiss = () => closeOverlay(this.overlayId);
     const h = this.history;
     const all = h?.state === "ok" ? [...(h.lines ?? []), ...this.outbox] : [];
@@ -506,6 +526,8 @@ export default class Inbox extends View {
       mr: mrView,
       loadError: h?.state === "error" ? h.error : null,
       space: it && it.source === "gitlab" ? matchSpace(it.project ?? null, spaces()) : null,
+      // The button of a Services Focus merge request that hands it to the `item_menu` mod (empty: no such mod, no button).
+      assignLabel: it?.focus && this.itemMenu ? "Assign to agent" : "",
       reply: this.replyMode && it ? {
         input: this.input,
         to: this.target ? this.target.label : this.replyTo,
@@ -548,6 +570,13 @@ export default class Inbox extends View {
           };
         },
         close: dismiss,
+        // A merge request from Services Focus: the `item_menu` mod gets its link, as it does for a message.
+        // It opens above the button (its size is fixed so the place can be worked out); without the button's place the app puts it at the pointer.
+        assign: (from) => {
+          if (!it || !this.itemMenu) return;
+          const at = aboveAt(from, Number(settings()?.zoom), ASSIGN_POPUP);
+          openOverlay({ mod: this.itemMenu, props: itemMenuProps(it, {}), kind: "popup", ...ASSIGN_POPUP, ...(at ? { at } : {}) });
+        },
         showImage: (messageId, key, cx) => this.showImage(messageId, key, cx),
         openImage: (path) => openOverlay({ mod: "inbox", props: { image: path }, kind: "dialog", width: 0.7, height: 0.85 }),
         openLink: (url) => openUrl(url),
@@ -564,6 +593,7 @@ export default class Inbox extends View {
     const now = Date.now();
     this.updateBadge(now);
     if (this.ticks % 30 === 0) cx.notify(); // keep the "5m ago" labels fresh
+    this.focusTick(cx, now);
     if (checking() || this.busy) return;
     if (now - this.lastStart < this.config.interval_seconds * 1000) return;
     const lock = tryAcquire(shared(LOCK_KEY), this.owner, now, this.config.interval_seconds * 2000 + 30_000);
@@ -581,6 +611,54 @@ export default class Inbox extends View {
         cx.notify();
       }
     });
+  }
+
+  /** Reads the open merge requests of the focus services while the GitLab tab is showing: now, then every poll interval. */
+  focusTick(cx, now) {
+    if (checking() || this.focusBusy || !focusVisible(this.filter)) return;
+    if (dockState(findNode(layout(), SIDE_ID)).collapsed || window()?.visible === false) return;
+    if (!this.focusDirty && now - this.focusAt < this.config.interval_seconds * 1000) return;
+    this.focusDirty = false;
+    this.focusAt = now;
+    this.focusBusy = true;
+    cx.spawn(async (cx) => {
+      try {
+        await this.loadFocus(cx);
+      } catch (e) {
+        for (const p of this.focusServices) this.focusData[p] = { state: "error", error: String(e?.message ?? e) };
+      } finally {
+        this.focusBusy = false;
+        cx.notify();
+      }
+    });
+  }
+
+  async loadFocus(cx) {
+    const cfg = parseConfig(await readTextFile(appHome() + "/inbox/config.json").catch(() => null)).config;
+    this.focusServices = cfg.gitlab_services_focus;
+    for (const p of Object.keys(this.focusData)) if (!this.focusServices.includes(p)) delete this.focusData[p];
+    if (this.focusSel !== FOCUS_ALL && !this.focusServices.includes(this.focusSel)) this.focusSel = FOCUS_ALL;
+    for (const p of this.focusServices) if (!this.focusData[p]) this.focusData[p] = { state: "loading" };
+    cx.notify();
+    const wanted = this.focusSel === FOCUS_ALL ? this.focusServices : [this.focusSel];
+    for (const p of wanted) {
+      const r = await fetchServiceMrs(run_, cfg, p);
+      // A service that failed after it had loaded keeps its last list; only a first failure shows as an error.
+      if (r.error) this.focusData[p] = this.focusData[p]?.mrs ? { ...this.focusData[p], error: r.error } : { state: "error", error: r.error };
+      else this.focusData[p] = { state: "ok", mrs: r.mrs };
+      cx.notify();
+    }
+  }
+
+  endDrag() {
+    if (!this.dragFrom) return false;
+    this.dragFrom = null;
+    setShared(FRAC_KEY, this.focusFrac);
+    return true;
+  }
+
+  openFocusMr(row) {
+    openOverlay({ mod: "inbox", props: { preview: row.id, mr: row }, kind: "dialog", width: 0.8, height: 0.85 });
   }
 
   async cycle(startedAt) {
@@ -641,15 +719,35 @@ export default class Inbox extends View {
       dock,
       rail: railCounts(selectItems(st, "all", now)),
       search: { input: this.searchInput, active: this.query.trim() !== "" },
+      focus: focusVisible(this.filter) && this.focusServices.length > 0 ? {
+        services: serviceLabels(this.focusServices),
+        selected: this.focusSel,
+        open: this.focusOpen,
+        ...pickRows(this.focusData, this.focusSel),
+        setOpen: (open) => { this.focusOpen = open; },
+        select: (path) => { this.focusSel = path; this.focusDirty = true; },
+        openMr: (row) => this.openFocusMr(row),
+        height: splitHeight(this.focusFrac, this.colH),
+        startDrag: (y) => { this.dragFrom = { y, frac: this.focusFrac }; },
+        // Moves the divider with the pointer; a move with the button no longer held ends the drag (released outside the window).
+        drag: (y, pressed) => {
+          if (!this.dragFrom) return false;
+          if (!pressed) return this.endDrag();
+          this.focusFrac = fracFromDrag(this.dragFrom.frac, y - this.dragFrom.y, this.colH);
+          return true;
+        },
+        endDrag: () => this.endDrag(),
+      } : null,
       filter: this.filter,
       items: selectItems(st, this.filter, now).filter((it) => matchItem(it, query)),
       unread: unreadCount(st, now),
       spaceFor: (it) => matchSpace(it.project ?? null, spaceList),
       footer: { lastSync, ...getStatus() },
       actions: {
-        setFilter: (f) => { this.filter = f; },
+        setFilter: (f, cx) => { this.filter = f; if (focusVisible(f)) { this.focusDirty = true; if (cx) this.focusTick(cx, Date.now()); } },
         preview: (id) => this.openPreview(id),
         toggleDock: () => this.toggleDock(),
+        setColumnHeight: (h) => { if (Math.abs(h - this.colH) < 0.5) return false; this.colH = h; return true; },
         clearSearch: () => { this.searchInput.set_value(""); this.query = ""; },
       },
     };

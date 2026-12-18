@@ -56,3 +56,31 @@ export function messageMenu(item, line, { mode, extra }) {
   if (extra) entries.push({ id: "external", label: extra });
   return entries;
 }
+
+/**
+ * The buttons at the foot of the popup, in order. An item from the inbox has Open (when it has a link), Go to space (when
+ * a space matches it), Done, Snooze and Close. A merge request from Services Focus is not a notification, so it has no Done
+ * or Snooze: Assign to agent (when `item_menu` names a mod), Open and Close.
+ * @param {{focus?: boolean, url?: string|null}} item
+ * @param {{space: boolean, assign: boolean}} opts
+ * @returns {("assign"|"open"|"space"|"done"|"snooze"|"close")[]}
+ */
+export function footerButtons(item, { space, assign }) {
+  if (item?.focus) return [...(assign ? ["assign"] : []), ...(item.url ? ["open"] : []), "close"];
+  return [...(item?.url ? ["open"] : []), ...(space ? ["space"] : []), "done", "snooze", "close"];
+}
+
+/**
+ * Where a popup of `size` (logical px) opens so that it sits above a button: its right edge on the button's right edge,
+ * a 4 logical px gap over the button, and never past the window's left or top. `bounds` are the button's window pixels,
+ * which are logical pixels times the zoom, like the popup's size. Without usable bounds nothing is returned.
+ * @returns {{x: number, y: number} | undefined}
+ */
+export function aboveAt(bounds, zoom, size) {
+  if (!bounds || !finite(bounds.x) || !finite(bounds.y) || !finite(bounds.width) || !finite(bounds.height)) return undefined;
+  const z = finite(zoom) && zoom > 0 ? zoom : 1;
+  return {
+    x: Math.max(0, bounds.x + bounds.width - size.width * z),
+    y: Math.max(0, bounds.y - size.height * z - 4 * z),
+  };
+}
