@@ -27,7 +27,7 @@
 ---
 
 <p align="center">
-  <img src="assets/readme/inbox-list.png" alt="The Inbox column: an unread count, the filters All, GitLab, Lark and Needs me, a search box, then the list of items with their source, kind, age and sender, and a blue dot on the unread ones" width="230" align="top">
+  <img src="assets/readme/inbox-list.png" alt="The EngFy column: an unread count, the filters All, GitLab, Lark and Needs me, a search box, then the list of items with their source, kind, age and sender, and a blue dot on the unread ones" width="230" align="top">
   &nbsp;&nbsp;
   <img src="assets/readme/rail.png" alt="The same column folded to a rail: a « button, a badge with the 5 unread items that need you, and the unread counts of GitLab (3) and Lark (3)" width="40" align="top">
   &nbsp;&nbsp;
@@ -80,6 +80,12 @@ Select the `main-inbox` layout in herdr-app. `scripts/install.sh` is safe to re-
 The first part is case-insensitive, and the `✕` at the end of the box clears it.
 
 **Services Focus.** Under the All and GitLab tabs (not Lark) the column splits in two. The upper half is the list above; the lower half, **Services Focus**, lists the open merge requests (drafts too, marked) of the services you name in `config.json`, newest update first. A dropdown picks *All* or one service; each row shows `!iid`, the author, the age and `Conflict` when the branch cannot merge. A click opens the same popup as an item (Conversation, Changes, Pipeline). Drag the bar between the halves to resize them; the share is remembered.
+
+<p align="center">
+  <img src="assets/readme/services-focus.png" alt="The GitLab tab: the list of GitLab items on top, and below it the Services Focus label, a dropdown set to All, and the open merge requests of two services, one marked Draft and one marked Conflict" width="230">
+  <br>
+  <sub>The GitLab tab with two services in <code>gitlab_services_focus</code>. The names are made up.</sub>
+</p>
 
 ```json
 { "gitlab_services_focus": ["payments/api", "web/storefront"] }
