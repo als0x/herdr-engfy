@@ -26,7 +26,6 @@ export default class Assign extends View {
     this.known = [];
     this.sel = null; // the key of what was clicked; until then the first free agent
     this.sending = false;
-    this.sent = null;
     this.error = null;
     this.folder = home(); // where a new agent starts; the settings file changes it
     this.warning = null;
@@ -85,9 +84,8 @@ export default class Assign extends View {
     if (!this.ready(dest)) return;
     const text = this.prompt.value().trim();
     if (dest.type === "new") {
-      run("tab.new", { name: "assign", folder: this.folder, argv: dest.run, task: text, focus: false });
-      this.sent = { title: "New agent opened: " + dest.name, text };
-      cx.notify();
+      run("tab.new", { folder: this.folder, argv: dest.run, task: text, focus: false });
+      closeOverlay(props()?.overlay);
       return;
     }
     this.sending = true;
@@ -97,7 +95,7 @@ export default class Assign extends View {
       try {
         const r = await hc(["send", dest.address, text]);
         if (r.code !== 0) throw new Error(cut(r.stderr || r.stdout, 160) || "hc send failed");
-        this.sent = { title: "Sent to " + dest.name, text };
+        closeOverlay(props()?.overlay); // sent: nothing more to show
       } catch (e) {
         this.error = cut(e?.message ?? e, 160);
       }
@@ -116,18 +114,6 @@ export default class Assign extends View {
     const header = v_flex().gap(2)
       .child(div().text_size(12).text_color(t.muted).child("Assign to agent"))
       .child(div().text_size(14).font_semibold().truncate().child(who));
-
-    // Sent: what went to the agent. Escape (or a press outside) closes it.
-    if (this.sent) {
-      return root
-        .child(header)
-        .child(div().font_semibold().text_color(t.done).child("✓ " + this.sent.title))
-        .child(div().px(11).py(9).rounded(8).border(1).border_color(t.border).bg(t.background).text_size(12).child(this.sent.text))
-        .child(h_flex().justify_end().child(
-          h_flex().id("as-again").h(30).px(12).items_center().rounded(7).border(1).border_color(t.border).text_size(12)
-            .hover((s) => s.bg(t.hover)).cursor_pointer()
-            .on_click((_e, cx) => { this.sent = null; cx.notify(); }).child("Send to another agent")));
-    }
 
     const running = agentRows(agents());
     const fresh = this.known;
