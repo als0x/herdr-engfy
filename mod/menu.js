@@ -26,15 +26,17 @@ export function itemMenuProps(item, line) {
 const finite = (n) => typeof n === "number" && Number.isFinite(n);
 
 /**
- * Where the menu opens: just under the icon that was pressed, left edges together, so it appears where the pointer is.
- * `bounds` are the icon's window pixels from its mouse-down; the gap is 4 logical pixels, which the zoom scales.
- * Without usable bounds nothing is returned and the app places the popup itself.
+ * Where the other mod's popup opens: beside the icon that was pressed, to its right with the tops level. Beside, not
+ * under: the popup can be tall, and the app keeps a popup inside the window by moving it up or down, which would take it
+ * far from an icon low in the window; moved up or down, a popup that starts level with the icon still has it beside it.
+ * `bounds` are the icon's window pixels; the gap is 4 logical pixels, which the zoom scales.
+ * Without usable bounds nothing is returned and the app places the popup itself (at the pointer).
  * @returns {{x: number, y: number} | undefined}
  */
 export function menuAt(bounds, zoom) {
   if (!bounds || !finite(bounds.x) || !finite(bounds.y) || !finite(bounds.width) || !finite(bounds.height)) return undefined;
   const z = finite(zoom) && zoom > 0 ? zoom : 1;
-  return { x: bounds.x, y: bounds.y + bounds.height + 4 * z };
+  return { x: bounds.x + bounds.width + 4 * z, y: bounds.y };
 }
 
 /**

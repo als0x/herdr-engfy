@@ -64,8 +64,8 @@ over every group (`--is-at-me`) finds the mentions, so a quiet group is found as
 characters, and not `inbox` itself. Every message of a Lark chat has a `⋯` menu at the top right of its bubble with the
 two replies (*Balas di thread*, *Balas*) whatever this is set to. With `item_menu` set the menu gets one more entry, below a
 rule, labelled by `item_menu_label`; on a message that cannot be replied to (GitLab, a Base card) it is the only
-entry. Picking it opens the mod as a popup just under the icon (left edges
-together), with these props:
+entry. Picking it opens the mod as a popup beside the icon (to its right, tops level; the window moves a tall popup up
+or down, so the icon stays beside it), with these props:
 
 | Prop | Value |
 | --- | --- |

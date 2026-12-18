@@ -197,10 +197,11 @@ function linesNote(it, thread) {
 function menuIcon(t, l, i, ctx, color) {
   const m = ctx.actions.menuFor?.(l);
   if (!m || m.entries.length === 0) return null;
-  let from = null; // the icon's place when it was pressed: the other mod's popup opens under it
+  let from = null; // the icon's place: the other mod's popup opens beside it
   const trigger = h_flex().id("mnu-" + i).size(22).items_center().justify_center().rounded(5).cursor_pointer()
     .text_color(color).hover((s) => s.bg(t.hover))
-    .on_mouse_down("left", (e) => { from = e.bounds ?? null; })
+    .on_mouse_move((e) => { from = e.bounds ?? from; }) // the press may be taken by the popover: the pointer has been here before it
+    .on_mouse_down("left", (e) => { from = e.bounds ?? from; })
     .child(div().text_size(14).line_height("14px").child("\u22ef"));
   const body = v_flex().id("mnu-body-" + i).w(212).p(5).gap(1).rounded(10).border(1).border_color(t.border).bg(t.popover ?? t.raised)
     .children(m.entries.flatMap((e, n) => [
