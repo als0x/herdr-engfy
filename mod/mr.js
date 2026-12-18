@@ -59,6 +59,18 @@ export function statusKind(status, allowFailure = false) {
   return "wait"; // pending, created, waiting_for_resource, preparing, scheduled, anything new
 }
 
+/** The word for a status: "passed", "failed", "running", "waiting" (not started yet), "manual", "skipped", "canceled". */
+export function statusWord(status, allowFailure = false) {
+  const k = statusKind(status, allowFailure);
+  if (k === "ok") return "passed";
+  if (k === "warn") return "failed (allowed)";
+  if (k === "fail") return "failed";
+  if (k === "run") return "running";
+  if (k === "manual") return "manual";
+  if (k === "skip") return status === "canceled" ? "canceled" : "skipped";
+  return "waiting";
+}
+
 const httpUrl = (u) => (typeof u === "string" && /^https?:\/\//.test(u) ? u : null);
 
 /**
@@ -92,6 +104,10 @@ export function groupStages(jobs, bridges = []) {
 
 const ANSI = /\u001b\[[0-9;?]*[A-Za-z]/g;
 
+// Each line of a trace may start with "2026-12-15T08:14:30.635524Z 00O+" (time, stream, continuation).
+const PREFIX = /^\d{4}-\d\d-\d\dT[\d:.]+Z \d\d[OE][+ ]?/;
+const MARKER_ONLY = /^section_(start|end):\d+:\S*\s*$/;
+
 /**
  * The last `n` lines of a job log, readable: colour codes stripped, a line rewritten with `\r` shows its last version,
  * GitLab's section markers dropped. `cutStart` says the text begins mid-line, so its first line is not shown.
@@ -102,9 +118,9 @@ export function tailLog(text, n = 12, cutStart = false) {
     const parts = l.split("\r");
     for (let i = parts.length - 1; i >= 0; i--) if (parts[i].trim()) return parts[i];
     return "";
-  });
+  }).map((l) => l.replace(PREFIX, ""));
   if (cutStart) lines.shift();
-  const shown = lines.filter((l) => !/^section_(start|end):\d+:/.test(l));
+  const shown = lines.filter((l) => !/^section_(start|end):\d+:/.test(l) && !MARKER_ONLY.test(l));
   while (shown.length && shown[shown.length - 1].trim() === "") shown.pop();
   return shown.slice(-n).map((l) => l.slice(0, LOG_LINE));
 }
@@ -139,7 +155,7 @@ export function findRow(files, at, headSha) {
   if (at.line == null) return { reason: "file", path: at.path };
   if (at.sha && headSha && at.sha !== headSha) return { reason: "outdated" };
   const file = files.find((f) => f.path === at.path);
-  if (!file || file.state !== "ok") return { reason: "missing" };
+  if (!file || file.state === "large") return { reason: "missing" }; // a generated file's rows are shown too
   const index = file.rows.findIndex((r) => (at.side === "old" ? r.o === at.line && r.t !== "a" : r.n === at.line && r.t !== "d"));
   return index < 0 ? { reason: "missing" } : { path: at.path, index };
 }
@@ -204,7 +220,7 @@ export async function fetchChanges(exec, config, ref) {
  * The merge request's head pipeline (the one GitLab shows on its page, also for a fork) with its stages and jobs: every
  * attempt of every job, so a retried stage keeps its place, and the trigger jobs. Trigger jobs that cannot be read are
  * left out; they do not fail the whole view.
- * @returns {Promise<{pipeline: Pipeline | null, stages: ReturnType<typeof groupStages>, webUrl: string | null} | {error: string}>}
+ * @returns {Promise<{pipeline: Pipeline | null, stages: ReturnType<typeof groupStages>, webUrl: string | null, projectId?: number} | {error: string}>}
  */
 export async function fetchPipeline(exec, config, ref) {
   if (!plainMr(ref)) return { error: "invalid merge request reference" };
@@ -232,6 +248,7 @@ export async function fetchPipeline(exec, config, ref) {
     },
     stages: groupStages(jobs.json, !bridges.error && Array.isArray(bridges.json) ? bridges.json : []),
     webUrl,
+    projectId: hp.project_id,
   };
 }
 

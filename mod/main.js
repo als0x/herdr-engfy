@@ -25,6 +25,7 @@ import { itemMenuProps, menuAt, messageMenu } from "./menu.js";
 import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
 import { inboxView, previewView, imageView } from "./ui.js";
+import { MrTabs } from "./mrtabs.js";
 
 const STATE_KEY = "inbox.state";
 const LOCK_KEY = "inbox.lock";
@@ -130,9 +131,11 @@ export default class Inbox extends View {
     putState(markRead(getState(), id));
     const it = getState().items[id];
     const replyable = Boolean(it && it.source === "lark");
+    // A merge request has a diff beside its files and a pipeline: wide, for all its tabs (the size cannot change once open).
+    const wide = Boolean(it && it.source === "gitlab" && it.ref?.kind === "merge_requests");
     // Width and height are shares of the window, not pixels.
     // A dialog with a reply box is modal: a stray click beside it must not throw away a draft or hide a send in flight.
-    openOverlay({ mod: "inbox", props: { preview: id }, kind: "dialog", width: 0.55, height: replyable ? 0.82 : 0.6, ...(replyable ? { modal: true } : {}) });
+    openOverlay({ mod: "inbox", props: { preview: id }, kind: "dialog", width: wide ? 0.8 : 0.55, height: replyable ? 0.82 : wide ? 0.85 : 0.6, ...(replyable ? { modal: true } : {}) });
   }
 
   /**
@@ -174,6 +177,18 @@ export default class Inbox extends View {
     if (!it) return;
     if (it.source === "gitlab") {
       if (!it.ref) return;
+      if (it.ref.kind === "merge_requests") {
+        // Conversation | Changes | Pipeline. Each tab has its own scroll handle; Changes and Pipeline load when first opened.
+        this.mrScrolls = [ScrollHandle.new(), ScrollHandle.new()];
+        this.mr = new MrTabs({
+          run: run_,
+          config: async () => parseConfig(await readTextFile(appHome() + "/inbox/config.json").catch(() => null)).config,
+          ref: it.ref,
+          scrolls: { chat: this.scroll, changes: this.mrScrolls[0], ci: this.mrScrolls[1] },
+          openUrl: (u) => { if (/^https?:\/\//.test(u)) openUrl(u); },
+          itemUrl: it.url ?? null,
+        });
+      }
       this.history = { state: "loading" };
       cx.spawn(async (cx) => {
         const t0 = Date.now();
@@ -185,7 +200,7 @@ export default class Inbox extends View {
         } catch (e) {
           r = { error: String(e?.message ?? e) };
         }
-        this.history = r.error ? { state: "error", error: r.error } : { state: "ok", lines: r.lines, thread: true };
+        this.history = r.error ? { state: "error", error: r.error } : { state: "ok", lines: r.lines, thread: true, mr: r.mr ?? null };
         this.scrollToEnd = 2;
         this.scrollAt = Date.now();
         setShared(TRACE_KEY, { at: Date.now(), item: it.id, total: Date.now() - t0, steps: trace });
@@ -440,12 +455,18 @@ export default class Inbox extends View {
     const all = h?.state === "ok" ? [...(h.lines ?? []), ...this.outbox] : [];
     // The second scroll request is for the layout to settle; a render much later (a poll, a clock tick) must not move
     // the conversation the reader has scrolled by then.
+    if (this.mr && this.mr.tab !== "chat") this.scrollAt = Date.now(); // the conversation is not shown: its scroll waits for the tab
     if (this.scrollToEnd && Date.now() - this.scrollAt > SCROLL_SETTLE_MS) this.scrollToEnd = 0;
-    if (this.scrollToEnd && all.length) {
+    if (this.scrollToEnd && all.length && (!this.mr || this.mr.tab === "chat")) {
       const hl = this.followEnd ? -1 : all.findIndex((l) => l.hl);
       // the message that made the item, else (and after I send) the footer after the lines; plus the "loading the first message" row
       this.scroll.scroll_to_item(hl >= 0 ? hl : all.length);
       this.scrollToEnd--; // twice: the first request can land before every bubble has its height
+    }
+    const mrView = this.mr ? this.mr.view(h?.state === "ok" ? h.lines : [], h?.mr ?? null) : null;
+    if (mrView?.tab === "changes") {
+      const to = mrView.takeScroll(); // a chip jump or a new file: the diff scrolls to the row or to its top
+      if (to !== null) mrView.scrollDiff(to);
     }
     const shown = it && h?.state === "ok" ? { ...it, lines: all } : it;
     return previewView({
@@ -456,6 +477,7 @@ export default class Inbox extends View {
       thread: h?.state === "ok" && Boolean(h.thread),
       images: this.images ?? {},
       scroll: this.scroll,
+      mr: mrView,
       loadError: h?.state === "error" ? h.error : null,
       space: it && it.source === "gitlab" ? matchSpace(it.project ?? null, spaces()) : null,
       reply: this.replyMode && it ? {
@@ -604,6 +626,8 @@ export default class Inbox extends View {
     if (this.previewId) {
       sweepImages({ readdir, unlink }, appHome()); // the popup is closing: take its pictures off the disk
       this.scroll?.release();
+      this.mr?.close();
+      for (const s of this.mrScrolls ?? []) s.release();
     }
     // Let the next copy (or the reloaded one) poll right away instead of waiting for the lock to age out.
     if (this.owner && shared(LOCK_KEY)?.owner === this.owner) setShared(LOCK_KEY, null);

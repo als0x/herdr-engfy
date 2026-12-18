@@ -106,9 +106,32 @@ A title in the list, the popup header and a toast shows Markdown as plain words:
 backticks, headings, quote marks and backslash escapes are dropped, a link shows its words and a picture shows
 "[picture]". What is inside code is kept, and arithmetic, `snake_case` and file globs such as `*.json` are left alone.
 
+## Merge requests: Conversation, Changes, Pipeline
+
+A merge request has three tabs under its title. **Conversation** is the discussion shown as for any other item, with one
+line above it about the pipeline ("Pipeline passed", pressing it opens the Pipeline tab). A comment that was made on a
+line of the diff carries a chip `↳ file:line`; pressing it opens that row in Changes and marks it. A comment on code that
+has changed since (an older commit) or that is not in the shown diff says so on its chip and does nothing.
+
+**Changes** lists the files on the left (kind, name, `+added −removed`) and the diff of the selected one on the right,
+with two line-number columns, added and removed lines tinted, and the comments under the row they were made on. Up to 30
+files are loaded; a file that is too large, generated or without text changes says so instead of showing rows, and a file
+shows its first 300 rows at once with "Show 300 more rows". Anything beyond is one press away on GitLab.
+
+**Pipeline** shows the pipeline of the merge request: its status, branch, commit and duration, then its stages with each
+job's status and duration (a trigger job shows as "triggers a pipeline"; a failed job that is allowed to fail shows as
+"failed (allowed)"). Pressing a job shows the last 12 lines of its log, with "Full log on GitLab" for the rest. The first
+failed job opens by itself, once. While a pipeline is still running and the tab is shown, it refreshes every 10 s (and
+stops when the pipeline finishes, after 30 minutes, or when the tab is left).
+
+Changes and Pipeline are read from GitLab when their tab is first opened and are never stored: they live in the memory
+of the popup and are dropped with it. Nothing on these tabs writes to GitLab: there is no retry, cancel, approve or merge.
+Issues keep the single-screen popup.
+
 ## Size, and enlarging a picture
 
-The popup is 55% of the window wide and 82% (with a reply box) or 60% high. Clicking a picture that has been shown opens
+The popup is 55% of the window wide and 82% (with a reply box) or 60% high; a merge request opens wider (80% × 85%) for
+all its tabs, because a popup cannot change size once it is open. Clicking a picture that has been shown opens
 it in a second dialog (70% × 85% of the window) over the popup; click it, press Close or Esc to dismiss. The file stays
 until the popup itself closes.
 

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDiff, statusKind, groupStages, tailLog, logTone, fmtDuration, findRow, refreshWanted, autoOpen } from "../mod/mr.js";
+import { parseDiff, statusKind, statusWord, groupStages, tailLog, logTone, fmtDuration, findRow, refreshWanted, autoOpen } from "../mod/mr.js";
 
 const D = (...lines) => lines.join("\n") + "\n";
 
@@ -71,6 +71,13 @@ test("statusKind", () => {
 });
 
 const J = (id, name, stage, status = "success", extra = {}) => ({ id, name, stage, status, duration: 10, allow_failure: false, web_url: "https://g.example/j/" + id, ...extra });
+
+test("statusWord says a status the way GitLab does", () => {
+  const w = (s, a) => statusWord(s, a);
+  assert.deepEqual(["success", "failed", "running", "pending", "created", "manual", "skipped", "canceled", "whatever"].map((s) => w(s)),
+    ["passed", "failed", "running", "waiting", "waiting", "manual", "skipped", "canceled", "waiting"]);
+  assert.equal(w("failed", true), "failed (allowed)");
+});
 
 test("groupStages orders stages by their lowest job id and keeps the newest attempt of a job", () => {
   const stages = groupStages([J(9, "build", "build"), J(1, "build", "build", "failed"), J(5, "unit", "test"), J(6, "lint", "test", "failed", { allow_failure: true })]);
@@ -244,6 +251,7 @@ test("fetchPipeline reads the head pipeline of the MR, its jobs (all attempts, a
   assert.equal(r.pipeline.at, Date.parse("2026-12-18T01:00:00Z"));
   assert.deepEqual(r.stages.map((s) => [s.name, s.jobs.map((j) => j.name)]), [["build", ["build", "child"]], ["test", ["unit"]]]);
   assert.equal(r.webUrl, "https://gl.example/g/p/-/merge_requests/12");
+  assert.equal(r.projectId, 9); // the pipeline's project: a fork's, for a fork's merge request; its jobs' logs live there
 });
 
 test("fetchPipeline: no head pipeline is not an error; a broken bridges call does not fail it; bad ids stop it", async () => {
@@ -288,4 +296,28 @@ test("fetchTrace returns the readable end of a job log and refuses ids that are 
     assert.match((await fetchTrace(exec, CFG, p, j)).error, /invalid/i);
     assert.equal(calls.length, 0);
   }
+});
+
+test("glabText needs no TextEncoder (the mod runtime has none) and counts the bytes of multibyte text", async () => {
+  const saved = globalThis.TextEncoder;
+  globalThis.TextEncoder = undefined;
+  try {
+    const r = await glabText(fake({ p: "é".repeat(500) }).exec, {}, "p", 1000); // 500 characters, 1000 bytes: the tail -c limit was reached
+    assert.deepEqual(r, { text: "é".repeat(500), cutStart: true });
+    const short = await glabText(fake({ p: "é".repeat(499) }).exec, {}, "p", 1000);
+    assert.equal(short.cutStart, false);
+  } finally {
+    globalThis.TextEncoder = saved;
+  }
+});
+
+test("tailLog drops the timestamp and stream prefix GitLab puts on each line, and the section markers behind it", () => {
+  const raw = [
+    "2026-12-15T08:14:30.635524Z 00O+section_start:1797322470:archive_cache\r\u001b[0K\u001b[36;1mSaving cache\u001b[0;m",
+    "2026-12-15T08:14:30.753414Z 01E Creating cache x...",
+    "2026-12-15T08:14:32.159225Z 00O section_end:1797322472:archive_cache\r\u001b[0K",
+    "2026-12-15T08:14:32.257377Z 00O Job succeeded",
+    "plain line without a prefix",
+  ].join("\n");
+  assert.deepEqual(tailLog(raw), ["Saving cache", "Creating cache x...", "Job succeeded", "plain line without a prefix"]);
 });

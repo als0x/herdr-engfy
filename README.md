@@ -38,7 +38,7 @@
 
 - **One list for two tools.** GitLab todos (review requested, mentioned, pipeline failed, assigned) and Lark DMs, groups and Base notifications sit in the same sidebar block, with an unread count on the Dock icon.
 - **You choose what makes noise.** Each kind is `notify`, `list` or `off`. Name the Lark groups that may interrupt you; the rest still show up, silently.
-- **Read in context.** A click opens a popup with the whole Lark thread or GitLab discussion, replies nested under their comment, and the message that triggered the item highlighted.
+- **Read in context.** A click opens a popup with the whole Lark thread or GitLab discussion, replies nested under their comment, and the message that triggered the item highlighted. A merge request also has Changes (the diff, file by file) and Pipeline (stages and job logs) tabs, read live from GitLab and never stored.
 - **Reply without switching.** Answer a Lark message (in the thread, if you want) or comment on a Lark Base record from the popup.
 - **Nothing is kept.** Message text is read live when the popup opens and is never written to disk. A Lark thread opens in about 1.2 s.
 - **Plain JavaScript.** ES modules, no build step, no dependencies. Your tokens stay with `glab` and `lark-cli`.

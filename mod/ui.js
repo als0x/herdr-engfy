@@ -3,6 +3,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, TextView, Popover } from "gpui-base";
 import { cleanText, cleanTitle, linkHtml, splitFences } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
+import { tabBar, statusLine, diffChip, mrBody } from "./mrview.js";
 
 const CHIPS = [
   { key: "all", label: "All" },
@@ -14,7 +15,7 @@ const CHIPS = [
 // A label with a fixed line box so the text sits at the exact centre of its pill, whatever the font's metrics.
 const centered = (label) => div().text_size(11).line_height("14px").child(label);
 
-function button(t, id, label, primary, onClick) {
+export function button(t, id, label, primary, onClick) {
   return h_flex().id(id).h(26).px(10).flex_none().items_center().justify_center().rounded(6).cursor_pointer()
     .border(1)
     .border_color(primary ? t.accent : t.border)
@@ -103,18 +104,18 @@ const avatarColor = (who) => {
   return AVATARS[h % AVATARS.length];
 };
 
-const small = (t, id, label, onClick) =>
+export const small = (t, id, label, onClick) =>
   h_flex().id(id).h(22).px(8).flex_none().items_center().rounded(5).cursor_pointer().border(1).border_color(t.accent)
     .text_size(11).text_color(t.accent).hover((s) => s.bg(t.hover)).on_click((_e, cx) => { onClick(cx); cx.notify(); }).child(label);
 
 const SPIN = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
 /** A turning braille spinner, drawn natively (no render per frame). */
-const spinner = (t) => div().w(14).flex_none().text_color(t.accent).frames(SPIN, 80);
+export const spinner = (t) => div().w(14).flex_none().text_color(t.accent).frames(SPIN, 80);
 
 const sendingMark = (t) => h_flex().gap(4).items_center().text_color(t.dim).child(spinner(t)).child(div().child("sending…"));
 
 /** While a conversation loads: a spinner with what is being loaded, and three message-shaped placeholders that pulse. */
-function loadingBlock(t, label) {
+export function loadingBlock(t, label) {
   const bar = (w) => div().h(10).w(w).rounded(5).bg(t.border);
   const ghost = (widths) => h_flex().gap(8).items_start()
     .child(div().size(28).flex_none().rounded(14).bg(t.border))
@@ -263,7 +264,8 @@ function chatLine(t, l, i, ctx) {
     .when(reply && l.depth === 1, (el) => el.ml(40)) // a reply to a comment: one level further in
     .child(div().size(28).flex_none().rounded(14).bg(avatarColor(l.who)).flex().items_center().justify_center()
       .text_size(11).font_semibold().text_color("#ffffff").child(String(l.who || "?").slice(0, 1).toUpperCase()))
-    .child(v_flex().gap(3).max_w("80%").child(meta).child(bubble));
+    .child(v_flex().gap(3).max_w("80%").child(meta).child(bubble)
+      .when(Boolean(l.at && ctx.mr), (el) => el.child(diffChip(t, l, i, ctx.mr))));
   return v_flex().id("ln-" + i).gap(8)
     .when(thread && i === 1, (el) => el.child(h_flex().gap(8).items_center().text_size(11).text_color(t.muted)
       .child(div().child((ctx.item.lines.length - 1) + (ctx.item.source === "gitlab" ? " comments" : " replies")))
@@ -360,7 +362,10 @@ export function previewView(ctx) {
       .child(div().flex_none().text_color(t.muted).child(clock(it.time) + " · " + ago(it.time, ctx.now))))
     .child(div().text_size(15).font_semibold().text_color(t.foreground).child(cleanTitle(it.title, 300)))
     .when(Boolean(it.meta), (el) => el.child(div().text_size(12).text_color(t.muted).child(cleanText(it.meta, 120))))
-    .child(
+    .when(Boolean(ctx.mr), (el) => el.child(tabBar(t, ctx.mr)))
+    .when(Boolean(ctx.mr) && ctx.mr.tab === "chat" && Boolean(ctx.mr.strip), (el) => el.child(statusLine(t, ctx.mr))) // outside the scrolling body: scroll_to_item counts its children
+    .when(Boolean(ctx.mr) && ctx.mr.tab !== "chat", (el) => el.child(mrBody(t, ctx.mr)))
+    .when(!ctx.mr || ctx.mr.tab === "chat", (el) => el.child(
       v_flex().id("preview-body").flex_1().min_h(0).overflow_y_scrollbar().when(Boolean(ctx.scroll), (el) => el.track_scroll(ctx.scroll)).rounded(8).bg(t.raised).p(12).gap(10)
         .when(Boolean(ctx.loading), (el) => el.child(loadingBlock(t, it.source === "gitlab" ? "Loading comments from GitLab…" : "Loading the conversation from Lark…")))
         .when(Boolean(ctx.loadError), (el) => el.child(div().text_size(11).text_color(t.blocked).child("Could not load: " + cleanText(ctx.loadError, 160) + ". No copy is stored; Open shows the source.")))
@@ -368,7 +373,7 @@ export function previewView(ctx) {
         .when(hasLines, (el) => el.child(div().text_size(11).text_color(t.muted).child(linesNote(it, ctx.thread))))
         .when(!hasLines && !ctx.loading && !ctx.loadError, (el) =>
           el.child(div().text_size(12).text_color(t.muted).child(it.source === "lark" ? "No messages in this conversation yet. Open shows the chat." : "No further text. Use Open to see it in the source."))),
-    )
+    ))
     .when(Boolean(ctx.reply), (el) => el.child(composer(t, ctx.reply)))
     .child(h_flex().gap(6).justify_end().flex_none()
       .when(Boolean(it.url), (b) => b.child(button(t, "pv-open", "Open", true, () => a.open(it.id))))

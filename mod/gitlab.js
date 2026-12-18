@@ -79,6 +79,16 @@ export async function glabJson(exec, config, path, paginate = false) {
   }
 }
 
+/** Bytes of a string in UTF-8. The mod runtime has no TextEncoder. */
+function utf8Length(s) {
+  let n = 0;
+  for (const ch of s) {
+    const c = ch.codePointAt(0);
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+}
+
 /**
  * The raw text of an API answer that is not JSON (a job log), keeping only its last `maxBytes`: `exec` returns at most
  * 8 MiB and a log may be 100 MB. Run through `bash` (a bare name, so the login shell supplies the GitLab token);
@@ -95,7 +105,7 @@ export async function glabText(exec, config, path, maxBytes = 262144) {
     return { error: "glab could not be run: " + (e?.message ?? e) };
   }
   if (r.code !== 0) return { error: (r.stderr || "").trim() || "glab exited with code " + r.code };
-  return { text: r.stdout, cutStart: new TextEncoder().encode(r.stdout).length >= maxBytes };
+  return { text: r.stdout, cutStart: utf8Length(r.stdout) >= maxBytes };
 }
 
 async function timed(trace, name, fn) {
