@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>Mods for herdr-app that bring your GitLab and Lark work into the sidebar, and hand it to an agent.</b>
+  <b>Mods for herdr-app that bring your GitLab and Lark work into a side column of the window, and hand it to an agent.</b>
 </p>
 
 <p align="center">
@@ -19,7 +19,7 @@
 
 | Folder | What it is |
 | --- | --- |
-| [`mod-inbox`](mod-inbox/README.md) | The Inbox: GitLab todos and Lark messages in one sidebar list, with a popup to read the whole thread (a merge request also shows its diff and pipeline) and reply from it. |
+| [`mod-inbox`](mod-inbox/README.md) | The Inbox: GitLab todos and Lark messages in one list in a side column that folds to a rail, with a search box and a popup to read the whole thread (a merge request also shows its diff and pipeline) and reply from it. |
 | [`mod-assign`](mod-assign/README.md) | A small popup the Inbox opens from a message's `⋯` menu, to send that message's link to an agent that is already running or to a new one. Optional. |
 
 Each folder is a self-contained mod: its own source in `mod/`, its own tests (`npm test`, plain `node --test`, no

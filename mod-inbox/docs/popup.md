@@ -194,6 +194,6 @@ the popup. Each file shows as a chip under the box, with a ✕ to take it out. A
 ## Palette commands
 
 `Inbox: open next unread` (opens its preview), `Inbox: mark all read`, `Inbox: snooze 1h` (first unread item) and `Inbox: sync now`.
-They need a shown copy of the mod, which the sidebar block provides.
+They need a shown copy of the mod, which the side column provides.
 
 Back to the [README](../README.md).

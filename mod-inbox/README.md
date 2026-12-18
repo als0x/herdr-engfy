@@ -6,7 +6,7 @@
 </p>
 
 <p align="center">
-  <b>A herdr-app mod that puts your GitLab todos and Lark messages in one sidebar inbox.</b><br>
+  <b>A herdr-app mod that puts your GitLab todos and Lark messages in one inbox, in a column on the side of the window.</b><br>
   Click an item to read the whole thread or discussion in a popup and reply from there, without leaving herdr.
 </p>
 
@@ -27,16 +27,19 @@
 ---
 
 <p align="center">
-  <img src="assets/readme/inbox-list.png" alt="The Inbox block in the herdr sidebar: an unread count, the filters All, GitLab, Lark and Needs me, then the list of items (names and text blurred), and a footer with the sync state" width="230">
+  <img src="assets/readme/inbox-list.png" alt="The Inbox column: an unread count, the filters All, GitLab, Lark and Needs me, a search box, then the list of items with their source, kind, age and sender, and a blue dot on the unread ones" width="230" align="top">
   &nbsp;&nbsp;
-  <img src="assets/readme/popup.png" alt="The popup of a Lark group item: the conversation as bubbles with avatars (names and text blurred), a reply box with the Reply in thread checkbox, and the buttons Open, Done, Snooze 1h and Close" width="560">
+  <img src="assets/readme/rail.png" alt="The same column folded to a rail: a « button, a badge with the 5 unread items that need you, and the unread counts of GitLab (3) and Lark (3)" width="40" align="top">
+  &nbsp;&nbsp;
+  <img src="assets/readme/popup.png" alt="The popup of a Lark group item: the conversation as bubbles with avatars, the message that triggered the item ringed in yellow, a reply box with the Reply in thread checkbox, and the buttons Done, Snooze 1h and Close" width="520" align="top">
   <br>
-  <sub>The sidebar list and a popup, from the real app. Names and message text are blurred.</sub>
+  <sub>The column open, folded to a rail, and a popup, from the real app. The names and messages are made up.</sub>
 </p>
 
 ## Why
 
 - **One list for two tools.** GitLab todos (review requested, mentioned, pipeline failed, assigned) and Lark DMs, groups and Base notifications sit in the same list, in a column on the right of the window that folds to a thin rail, with an unread count on the Dock icon.
+- **Find it fast.** A search box filters the list: `gitlab:payments`, `lark:chat:alice` or plain words.
 - **You choose what makes noise.** Each kind is `notify`, `list` or `off`. Name the Lark groups that may interrupt you; the rest still show up, silently.
 - **Read in context.** A click opens a popup with the whole Lark thread or GitLab discussion, replies nested under their comment, and the message that triggered the item highlighted. A merge request also has Changes (the diff, file by file) and Pipeline (stages and job logs) tabs, read live from GitLab and never stored.
 - **Reply without switching.** Answer a Lark message (in the thread, if you want) or comment on a Lark Base record from the popup.
@@ -82,17 +85,17 @@ A thread popup is laid out like this (a sketch, not a screenshot):
 
 ```text
  Lark · Group                                         10:30 · 3m
- Nadia: tanya soal deploy
+ Alice: question about the deploy
 ┌────────────────────────────────────────────────────────────┐
-│ (N) Nadia  10:05                                            │
+│ (A) Alice  10:05                                            │
 │     question about the deploy                               │
 │ ── 2 replies ───────────────────────────────────────────── │
-│   │ (B) Bayu  10:12                                         │
+│   │ (B) Bob  10:12                                          │
 │   │     ok, at 3                                            │
-│   │ (D) Dimas  10:30   ● the message that triggered this item         │
+│   │ (C) Carol  10:30   ● the message that triggered this item │
 │   │     do not merge yet                                    │
 └────────────────────────────────────────────────────────────┘
- Replying to Dimas                             [ reply…   ⏎ ]
+ Replying to Carol                             [ reply…   ⏎ ]
  [ Open ] [ Done ] [ Snooze 1h ] [ Close ]
 ```
 
