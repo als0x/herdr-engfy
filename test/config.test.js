@@ -156,3 +156,17 @@ test("item_menu_label that is empty, too long or not a string falls back with on
     assert.match(warnings[0], /item_menu_label/);
   }
 });
+
+test("preview_messages is how many messages a Lark popup loads: 20 by default, 1 to 50", () => {
+  assert.equal(parseConfig(null).config.preview_messages, 20);
+  assert.equal(parse({}).config.preview_messages, 20);
+  assert.equal(parse({ preview_messages: 35 }).config.preview_messages, 35);
+  assert.equal(parse({ preview_messages: 1 }).config.preview_messages, 1);
+  assert.equal(parse({ preview_messages: 50 }).config.preview_messages, 50);
+  for (const bad of [0, -3, 51, 2.5, "30", null, NaN]) {
+    const { config, warnings } = parse({ preview_messages: bad });
+    assert.equal(config.preview_messages, 20, String(bad));
+    assert.equal(warnings.length, 1, String(bad));
+    assert.match(warnings[0], /preview_messages/);
+  }
+});

@@ -2,9 +2,11 @@
 
 const LEVELS = ["notify", "list", "off"];
 const MIN_INTERVAL = 5;
+const MAX_PREVIEW = 50; // the most Lark returns for one page of messages
 
 export const DEFAULTS = {
   interval_seconds: 45,
+  preview_messages: 20, // how many messages a Lark popup loads (1 to 50)
   item_menu: "", // the name of a mod to open from a message's menu in the popup; empty = no such entry
   item_menu_label: "More\u2026", // what that entry says
   gitlab: { host: "" },
@@ -68,6 +70,12 @@ export function parseConfig(text) {
     } else {
       config.interval_seconds = v;
     }
+  }
+
+  if ("preview_messages" in raw) {
+    const v = raw.preview_messages;
+    if (Number.isInteger(v) && v >= 1 && v <= MAX_PREVIEW) config.preview_messages = v;
+    else warnings.push("preview_messages must be a whole number from 1 to " + MAX_PREVIEW + ", using " + DEFAULTS.preview_messages);
   }
 
   if ("item_menu" in raw) {

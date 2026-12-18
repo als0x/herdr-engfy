@@ -112,7 +112,7 @@ export async function resolveBaseNames(exec, entries, cache = new Map()) {
   return { names, warnings };
 }
 
-const MAX_LINES = 20;
+const MAX_LINES = 20; // how many messages a popup loads unless the config says otherwise (preview_messages)
 
 /**
  * The conversation's messages for the preview: oldest first, the newest MAX_LINES, each text capped.
@@ -331,6 +331,8 @@ function mark(lines, latest) {
  * @returns {Promise<{lines: any[], thread?: true} | {error: string}>}
  */
 export async function fetchHistory(exec, item, selfId, opts = {}) {
+  const limit = Number.isInteger(opts.limit) && opts.limit >= 1 ? opts.limit : MAX_LINES;
+  const page = Math.max(THREAD_PAGE, limit); // a thread is read a page at a time, then cut to the newest `limit`
   const threadId = threadOf(item);
   if (threadId) {
     // The typed list holds the replies, not the message the thread started from. Its id (root_id) comes from the raw API
@@ -338,7 +340,7 @@ export async function fetchHistory(exec, item, selfId, opts = {}) {
     // as they are read, so the popup shows something after one call instead of three.
     const rootMsgP = timed(opts.trace, "rootId", () => rootIdOfThread(exec, threadId)).then((id) =>
       id ? timed(opts.trace, "root", () => larkJson(exec, ["im", "+messages-mget", "--message-ids", id, "--no-reactions", "--as", "user", "--format", "json"])).then((r) => ({ id, message: r.json?.data?.messages?.[0] })) : null);
-    const { json, error } = await timed(opts.trace, "list", () => larkJson(exec, ["im", "+threads-messages-list", "--thread-id", threadId, "--order", "desc", "--page-size", String(THREAD_PAGE), "--no-reactions", "--as", "user", "--format", "json"]));
+    const { json, error } = await timed(opts.trace, "list", () => larkJson(exec, ["im", "+threads-messages-list", "--thread-id", threadId, "--order", "desc", "--page-size", String(page), "--no-reactions", "--as", "user", "--format", "json"]));
     if (error) {
       rootMsgP.catch(() => {});
       return { error };
@@ -346,9 +348,9 @@ export async function fetchHistory(exec, item, selfId, opts = {}) {
     const messages = json?.data?.messages ?? [];
     const build = (extra, rootId = null) => {
       const { theirs, mine } = split([...messages, ...extra], selfId);
-      const all = toLines(theirs, mine, THREAD_PAGE + 2);
+      const all = toLines(theirs, mine, page + 2);
       // The starting message stays on top however long the thread is; the rest is the newest.
-      const lines = (all[0]?.tpos === -1 || all[0]?.id === rootId) && all.length > MAX_LINES ? [all[0], ...all.slice(-(MAX_LINES - 1))] : all.slice(-MAX_LINES);
+      const lines = (all[0]?.tpos === -1 || all[0]?.id === rootId) && all.length > limit ? [all[0], ...all.slice(-(limit - 1))] : all.slice(-limit);
       return mark(lines, item.latest);
     };
     opts.onPartial?.({ lines: build([]), thread: true, rootPending: true });
@@ -358,10 +360,10 @@ export async function fetchHistory(exec, item, selfId, opts = {}) {
   }
   const chatId = /^lk:(?:dm|grp|base):(.+)$/.exec(String(item.id))?.[1];
   if (!chatId) return { error: "This item is not a Lark chat" };
-  const { json, error } = await larkJson(exec, ["im", "+chat-messages-list", "--chat-id", chatId, "--order", "desc", "--page-size", String(MAX_LINES), "--no-reactions", "--as", "user", "--format", "json"]);
+  const { json, error } = await larkJson(exec, ["im", "+chat-messages-list", "--chat-id", chatId, "--order", "desc", "--page-size", String(limit), "--no-reactions", "--as", "user", "--format", "json"]);
   if (error) return { error };
   const { theirs, mine } = split(json?.data?.messages ?? [], selfId);
-  return { lines: mark(toLines(theirs, mine), item.latest) };
+  return { lines: mark(toLines(theirs, mine, limit), item.latest) };
 }
 
 /** `cache` is owned by the caller (the source) and holds the 10 minute chat-list cache. */

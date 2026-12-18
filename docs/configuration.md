@@ -18,6 +18,7 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | Key | Meaning |
 | --- | --- |
 | `interval_seconds` | Poll interval. Default 45, minimum 5. Short intervals spawn `lark-cli` and `glab` every cycle: if a source errors it backs off, but 5 is aggressive. |
+| `preview_messages` | How many messages a Lark popup loads (the newest ones of the chat, or of the thread after its first message). Default `20`; a whole number from 1 to 50, the most Lark returns in one page. More messages take longer to load. |
 | `item_menu` | Name of a mod to open from a message's menu in the popup. Empty (default) = no such entry. See [Message menu](#message-menu). |
 | `item_menu_label` | What that entry says. Default `More…`; 1 to 40 characters. |
 | `gitlab.host` | Your GitLab host, passed to `glab --hostname`. Empty uses glab's default host. |

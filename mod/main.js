@@ -201,8 +201,7 @@ export default class Inbox extends View {
           r = { error: String(e?.message ?? e) };
         }
         this.history = r.error ? { state: "error", error: r.error } : { state: "ok", lines: r.lines, thread: true, mr: r.mr ?? null };
-        this.scrollToEnd = 2;
-        this.scrollAt = Date.now();
+        this.armScroll(cx);
         setShared(TRACE_KEY, { at: Date.now(), item: it.id, total: Date.now() - t0, steps: trace });
         cx.notify();
       });
@@ -218,7 +217,8 @@ export default class Inbox extends View {
         const selfId = await timedStep(trace, "self", () => getSelfId());
         // One render when the whole conversation is there: showing a thread's replies first and its starting message
         // later made the popup change twice, and the second time moved everything down.
-        r = await fetchHistory(run_, it, selfId, { trace });
+        const cfg = parseConfig(await readTextFile(appHome() + "/inbox/config.json").catch(() => null)).config;
+        r = await fetchHistory(run_, it, selfId, { trace, limit: cfg.preview_messages });
       } catch (e) {
         r = { error: String(e?.message ?? e) };
       }
@@ -227,8 +227,7 @@ export default class Inbox extends View {
         this.enableReply(it, []);
       } else {
         this.history = { state: "ok", lines: r.lines, thread: Boolean(r.thread) };
-        this.scrollToEnd = 2;
-        this.scrollAt = Date.now();
+        this.armScroll(cx);
         this.enableReply(it, r.lines);
       }
       // Step durations, for finding out why a popup is slow: no text, only names and milliseconds.
@@ -410,8 +409,7 @@ export default class Inbox extends View {
     this.mention = null;
     this.replyStatus = null;
     this.followEnd = true;
-    this.scrollToEnd = 2;
-    this.scrollAt = Date.now();
+    this.armScroll(cx);
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await sendReply(run_, it, text, {
@@ -438,13 +436,33 @@ export default class Inbox extends View {
   showImage(messageId, key, cx) {
     const id = messageId + ":" + key;
     if (this.images[id]?.state === "loading" || this.images[id]?.state === "ok") return;
+    // A picture makes the conversation taller: a reader at the end stays at the end.
+    const atEnd = this.atEnd();
     this.images[id] = { state: "loading" };
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await downloadImage(run_, appHome(), messageId, key);
-      this.images[id] = r.error ? { state: "error", error: r.error } : { state: "ok", path: r.path };
+      this.images[id] = r.error ? { state: "error", error: r.error } : { state: "ok", path: r.path, width: r.width, height: r.height };
+      if (atEnd) this.armScroll(cx);
       cx.notify();
     });
+  }
+
+  /** Whether the conversation is scrolled to its end (or has nothing to scroll). */
+  atEnd() {
+    try {
+      return this.scroll.offset().y + this.scroll.viewport_size().height >= this.scroll.content_size().height - 1;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Ask for the conversation to be scrolled to its end. The layout settles over a few frames (bubbles, avatars, pictures),
+   *  so the request is made on three renders within SCROLL_SETTLE_MS, two of them caused by timers. */
+  armScroll(cx) {
+    this.scrollToEnd = 3;
+    this.scrollAt = Date.now();
+    for (const ms of [120, 360]) cx.timer.after(ms, (c) => { if (this.previewId) c.notify(); });
   }
 
   renderPreview() {
@@ -458,7 +476,8 @@ export default class Inbox extends View {
     if (this.mr && this.mr.tab !== "chat") this.scrollAt = Date.now(); // the conversation is not shown: its scroll waits for the tab
     if (this.scrollToEnd && Date.now() - this.scrollAt > SCROLL_SETTLE_MS) this.scrollToEnd = 0;
     if (this.scrollToEnd && all.length && (!this.mr || this.mr.tab === "chat")) {
-      const hl = this.followEnd ? -1 : all.findIndex((l) => l.hl);
+      // a Lark conversation opens at its end, where the newest message is; a GitLab discussion at the note that made the item
+      const hl = this.followEnd || it?.source === "lark" ? -1 : all.findIndex((l) => l.hl);
       // the message that made the item, else (and after I send) the footer after the lines; plus the "loading the first message" row
       this.scroll.scroll_to_item(hl >= 0 ? hl : all.length);
       this.scrollToEnd--; // twice: the first request can land before every bubble has its height

@@ -3,6 +3,7 @@ import { div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, Input, TextView, Popover } from "gpui-base";
 import { cleanText, cleanTitle, linkHtml, splitFences } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
+import { fitBox } from "./img.js";
 import { tabBar, statusLine, diffChip, mrBody } from "./mrview.js";
 
 const CHIPS = [
@@ -159,9 +160,13 @@ function pictureBlock(t, l, key, n, ctx) {
   const st = ctx.images?.[l.id + ":" + key];
   const id = "img-" + l.id + "-" + n;
   if (st?.state === "ok") {
+    const box = fitBox(st.width, st.height, 240);
     return v_flex().gap(3)
       .child(div().id("img-open-" + id).cursor_pointer().on_click((_e, cx) => ctx.actions.openImage(st.path, cx))
-        .child(image(st.path).max_w(240).max_h(240).rounded(6)))
+        // A box of the picture's own proportions, filled by it: a picture with only a maximum size was painted at its own
+        // size, over the messages below it, because the layout did not know how tall it would be.
+        .child(div().w(box.w).h(box.h).flex_none().overflow_hidden().rounded(6)
+          .child(image(st.path).size_full())))
       .child(div().text_size(10).text_color(t.muted).child("click to enlarge"));
   }
   return h_flex().gap(10).items_center().min_w(220).px(10).py(8).rounded(8).border(1).border_color(t.border)

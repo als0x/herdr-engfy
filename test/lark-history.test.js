@@ -162,3 +162,26 @@ test("outside a thread, without a stored message id, the newest message from som
   assert.deepEqual(b.lines.filter((l) => l.hl).map((l) => l.id), ["m1"]);
 });
 
+
+test("fetchHistory takes the number of messages from opts.limit (default 20) for a chat", async () => {
+  const many = Array.from({ length: 40 }, (_, i) => msg("om_" + i, "2026-12-16 10:" + String(i).padStart(2, "0"), "ann", "m" + i));
+  const { exec, calls } = recorder(answer(many));
+  const { lines } = await fetchHistory(exec, { id: "lk:grp:oc_1" }, SELF, { limit: 35 });
+  assert.equal(calls[0][calls[0].indexOf("--page-size") + 1], "35");
+  assert.equal(lines.length, 35);
+  assert.equal(lines.at(-1).id, "om_39");
+  const small = recorder(answer(many));
+  assert.equal((await fetchHistory(small.exec, { id: "lk:grp:oc_1" }, SELF, { limit: 5 })).lines.length, 5);
+  const dflt = recorder(answer(many));
+  assert.equal((await fetchHistory(dflt.exec, { id: "lk:grp:oc_1" }, SELF)).lines.length, 20);
+});
+
+test("a thread follows opts.limit too: the starting message stays on top, then the newest replies", async () => {
+  const replies = Array.from({ length: 12 }, (_, i) => tmsg("r" + (11 - i), "2026-12-16 10:" + String(40 - i).padStart(2, "0"), "Rina", "x", 11 - i));
+  const { exec } = threadWorld({ replies, root: tmsg("root", "2026-12-16 09:00", "Nadia", "tanya", -1) });
+  const r = await fetchHistory(exec, { id: "lk:grp:oc_1", url: THREAD_URL }, SELF, { limit: 5 });
+  assert.deepEqual(r.lines.map((l) => l.id), ["root", "r8", "r9", "r10", "r11"]);
+  const big = threadWorld({ replies: [], root: tmsg("root", "2026-12-16 09:00", "Nadia", "tanya", -1) });
+  await fetchHistory(big.exec, { id: "lk:grp:oc_1", url: THREAD_URL }, SELF, { limit: 45 });
+  assert.equal(big.calls.find((c) => c[1] === "+threads-messages-list")[7], "45", "a page is at least as large as the limit");
+});

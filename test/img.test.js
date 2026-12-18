@@ -79,3 +79,29 @@ test("a PNG, an unknown type, or a failed rename leaves the .png name alone", as
     if (mime !== "image/gif") assert.equal(calls.some((c) => c[0] === "/bin/mv"), false);
   }
 });
+
+import { fitBox } from "../mod/img.js";
+
+test("downloadImage also returns the picture's size when macOS can read it, so the popup can reserve the right box", async () => {
+  const calls = [];
+  const exec = async (c, a) => {
+    calls.push([c, ...a]);
+    if (c === "lark-cli") return { code: 0, stdout: okOut, stderr: "" };
+    if (c === "/usr/bin/sips") return { code: 0, stdout: "/x/img_v3_aaa.png\n  pixelWidth: 1170\n  pixelHeight: 2532\n", stderr: "" };
+    return { code: 0, stdout: "", stderr: "" };
+  };
+  const r = await downloadImage(exec, HOME, "om_abc", "img_v3_aaa");
+  assert.deepEqual(r, { path: "inbox/img/img_v3_aaa.png", width: 1170, height: 2532 });
+  assert.deepEqual(calls.find((c) => c[0] === "/usr/bin/sips"), ["/usr/bin/sips", "-g", "pixelWidth", "-g", "pixelHeight", HOME + "/" + IMG_DIR + "/img_v3_aaa.png"]);
+  const broken = async (c) => (c === "lark-cli" ? { code: 0, stdout: okOut, stderr: "" } : c === "/usr/bin/sips" ? { code: 1, stdout: "", stderr: "no" } : { code: 0, stdout: "", stderr: "" });
+  assert.deepEqual(await downloadImage(broken, HOME, "om_abc", "img_v3_aaa"), { path: "inbox/img/img_v3_aaa.png" });
+});
+
+test("fitBox scales a picture down to fit a square, keeps its proportions, never enlarges, and falls back to the square", () => {
+  assert.deepEqual(fitBox(1170, 2532, 240), { w: 111, h: 240 });
+  assert.deepEqual(fitBox(1600, 900, 240), { w: 240, h: 135 });
+  assert.deepEqual(fitBox(100, 50, 240), { w: 100, h: 50 }, "a small picture keeps its size");
+  assert.deepEqual(fitBox(undefined, undefined, 240), { w: 240, h: 240 });
+  assert.deepEqual(fitBox(0, 10, 240), { w: 240, h: 240 });
+  assert.deepEqual(fitBox(10000, 1, 240), { w: 240, h: 1 }, "never less than one pixel");
+});
