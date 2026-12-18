@@ -36,3 +36,21 @@ export function menuAt(bounds, zoom) {
   const z = finite(zoom) && zoom > 0 ? zoom : 1;
   return { x: bounds.x, y: bounds.y + bounds.height + 4 * z };
 }
+
+/**
+ * The entries of the menu of one message. The two replies are this mod's own and only for a Lark chat message that has
+ * a real id (a line still being sent has none yet); `extra` is the label of the entry that opens the `item_menu` mod.
+ * @param {{source?: string}} item
+ * @param {{id?: unknown, sending?: boolean}} line
+ * @param {{mode: string|null, extra: string}} opts mode: what replyMode() said for the item
+ * @returns {{id: "thread"|"reply"|"external", label: string}[]}
+ */
+export function messageMenu(item, line, { mode, extra }) {
+  if (line?.sending) return [];
+  const entries = [];
+  if (item?.source === "lark" && mode === "chat" && typeof line?.id === "string" && /^om_[A-Za-z0-9]+$/.test(line.id)) {
+    entries.push({ id: "thread", label: "Balas di thread" }, { id: "reply", label: "Balas" });
+  }
+  if (extra) entries.push({ id: "external", label: extra });
+  return entries;
+}

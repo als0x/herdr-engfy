@@ -18,7 +18,8 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | Key | Meaning |
 | --- | --- |
 | `interval_seconds` | Poll interval. Default 45, minimum 5. Short intervals spawn `lark-cli` and `glab` every cycle: if a source errors it backs off, but 5 is aggressive. |
-| `item_menu` | Name of a mod to open from a message's menu icon in the popup. Empty (default) = no icon. See [Message menu](#message-menu). |
+| `item_menu` | Name of a mod to open from a message's menu in the popup. Empty (default) = no such entry. See [Message menu](#message-menu). |
+| `item_menu_label` | What that entry says. Default `Lainnya…`; 1 to 40 characters. |
 | `gitlab.host` | Your GitLab host, passed to `glab --hostname`. Empty uses glab's default host. |
 | `sources.gitlab.<action>` | Level per GitLab todo `action_name`. Kinds not listed (e.g. `unmergeable`, `review_submitted`) are `list`. |
 | `sources.lark.dm / group / base / approval` | Level per Lark kind. |
@@ -60,8 +61,11 @@ over every group (`--is-at-me`) finds the mentions, so a quiet group is found as
 
 `item_menu` lets another mod act on one message of the popup. Set it to the folder name of a mod under
 `~/.config/herdr-app/mods/`: lower case letters, digits, `-` and `_`, starting with a letter or digit, at most 64
-characters, and not `inbox` itself. The popup then shows a `⋯` icon at the top right of each message's bubble. Clicking it
-opens that mod as a popup just under the icon (left edges together), with these props:
+characters, and not `inbox` itself. Every message of a Lark chat has a `⋯` menu at the top right of its bubble with the
+two replies (*Balas di thread*, *Balas*) whatever this is set to. With `item_menu` set the menu gets one more entry, below a
+rule, labelled by `item_menu_label`; on a message that cannot be replied to (GitLab, a Base card) it is the only
+entry. Picking it opens the mod as a popup just under the icon (left edges
+together), with these props:
 
 | Prop | Value |
 | --- | --- |
@@ -74,7 +78,7 @@ opens that mod as a popup just under the icon (left edges together), with these 
 | `time` | the message time in ms since the epoch, or `null` |
 
 No message text, title, picture or file name is passed: the other mod reads what it needs itself, the same way this one
-does. Left empty, nothing about the popup changes. The mod you name is yours to write; this one does nothing else with it.
+does. Left empty, the menu has only the two replies. The mod you name is yours to write; this one does nothing else with it.
 
 ## Lark Base
 

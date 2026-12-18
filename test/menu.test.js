@@ -58,3 +58,34 @@ test("without a usable press position the menu keeps the app's default place", (
 test("a missing or bad zoom counts as 1", () => {
   for (const z of [undefined, null, 0, -1, NaN, "x"]) assert.deepEqual(menuAt({ x: 0, y: 0, width: 10, height: 10 }, z), { x: 0, y: 14 });
 });
+
+import { messageMenu } from "../mod/menu.js";
+
+const ids = (entries) => entries.map((e) => e.id);
+const grpItem = { source: "lark", kind: "group" };
+const dmItem = { source: "lark", kind: "dm" };
+
+test("a Lark chat message offers reply in a thread and reply, then the other mod's entry", () => {
+  for (const item of [grpItem, dmItem]) {
+    const e = messageMenu(item, { id: "om_1" }, { mode: "chat", extra: "Assign ke agen\u2026" });
+    assert.deepEqual(ids(e), ["thread", "reply", "external"], item.kind);
+    assert.deepEqual(e.map((x) => x.label), ["Balas di thread", "Balas", "Assign ke agen\u2026"]);
+  }
+});
+
+test("without a mod in item_menu there is no external entry", () => {
+  assert.deepEqual(ids(messageMenu(grpItem, { id: "om_1" }, { mode: "chat", extra: "" })), ["thread", "reply"]);
+});
+
+test("a message that cannot be replied to gets only the external entry, or nothing", () => {
+  assert.deepEqual(ids(messageMenu({ source: "gitlab", kind: "mentioned" }, { id: "123" }, { mode: null, extra: "Lainnya" })), ["external"]);
+  assert.deepEqual(messageMenu({ source: "gitlab", kind: "mentioned" }, { id: "123" }, { mode: null, extra: "" }), []);
+  assert.deepEqual(ids(messageMenu({ source: "lark", kind: "base" }, { id: "om_1" }, { mode: "comment", extra: "Lainnya" })), ["external"]);
+});
+
+test("a message still being sent, or one without a Lark id, gets no reply entries", () => {
+  for (const id of ["pending-1", "mr", "", undefined]) {
+    assert.deepEqual(ids(messageMenu(grpItem, { id }, { mode: "chat", extra: "Lainnya" })), ["external"], String(id));
+  }
+  assert.deepEqual(messageMenu(grpItem, { id: "om_1", sending: true }, { mode: "chat", extra: "Lainnya" }), []);
+});

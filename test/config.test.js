@@ -141,3 +141,18 @@ test("item_menu with anything but a mod name falls back to off with one warning"
     assert.match(warnings[0], /item_menu/);
   }
 });
+
+test("item_menu_label names the entry of the other mod, with a default", () => {
+  assert.equal(parseConfig(null).config.item_menu_label, "Lainnya\u2026");
+  assert.equal(parse({ item_menu_label: "Assign ke agen\u2026" }).config.item_menu_label, "Assign ke agen\u2026");
+  assert.equal(parse({ item_menu_label: "  Assign  " }).config.item_menu_label, "Assign");
+});
+
+test("item_menu_label that is empty, too long or not a string falls back with one warning", () => {
+  for (const bad of ["", "   ", "x".repeat(41), 5, null, {}]) {
+    const { config, warnings } = parse({ item_menu_label: bad });
+    assert.equal(config.item_menu_label, "Lainnya\u2026", String(bad));
+    assert.equal(warnings.length, 1, String(bad));
+    assert.match(warnings[0], /item_menu_label/);
+  }
+});

@@ -5,7 +5,8 @@ const MIN_INTERVAL = 5;
 
 export const DEFAULTS = {
   interval_seconds: 45,
-  item_menu: "", // the name of a mod to open from a message's menu icon in the popup; empty = no icon
+  item_menu: "", // the name of a mod to open from a message's menu in the popup; empty = no such entry
+  item_menu_label: "Lainnya\u2026", // what that entry says
   gitlab: { host: "" },
   sources: {
     gitlab: {
@@ -74,6 +75,12 @@ export function parseConfig(text) {
     // "inbox" is this mod itself: opened as a popup it would start a second poller.
     if (v === "" || (typeof v === "string" && v !== "inbox" && MOD_NAME.test(v))) config.item_menu = v;
     else warnings.push("item_menu harus nama mod lain (huruf kecil, angka, - atau _), bukan inbox, atau string kosong, pakai default");
+  }
+
+  if ("item_menu_label" in raw) {
+    const v = typeof raw.item_menu_label === "string" ? raw.item_menu_label.trim() : "";
+    if (v && v.length <= 40) config.item_menu_label = v;
+    else warnings.push("item_menu_label harus teks 1 sampai 40 huruf, pakai default");
   }
 
   if ("gitlab" in raw) {

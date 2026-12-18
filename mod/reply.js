@@ -7,22 +7,23 @@ import { withAttachments } from "./attach.js";
 const isRecordLink = (url) => /^https:\/\/[^/]+\/record\/[^/?#]+/.test(String(url ?? ""));
 
 const targetLine = (item) => (item.lines ?? []).filter((l) => !l.own).at(-1) ?? null;
+const isMessageId = (x) => typeof x === "string" && /^om_[A-Za-z0-9]+$/.test(x);
 
 /** The message to reply to: the latest one that is not mine. Only stored lines have an order, so no lines, no target. */
 export function replyTarget(item) {
   return targetLine(item)?.id ?? null;
 }
 
-/** What a reply goes to, in words, for the popup to show before anything is sent. */
-export function replyLabel(item) {
+/** What a reply goes to, in words, for the popup to show before anything is sent. `line`: a message chosen by hand. */
+export function replyLabel(item, line) {
   if (item.kind === "base") return "Record: " + cleanText(item.title, 70);
-  const l = targetLine(item);
+  const l = line ?? targetLine(item);
   const what = l?.text ?? l?.card?.title ?? (l?.images ? "[gambar]" : l?.file ? `[${l.file.kind} ${l.file.name}]`.replace(" ]", "]") : "");
   return cleanText(`${l?.who || "—"}: ${what}`, 60);
 }
 
-/** Whether "reply in thread" starts ticked: only for a group, and only when the message replied to is in a thread. */
-export const defaultInThread = (item) => item.kind === "group" && Boolean(targetLine(item)?.thread);
+/** Whether "reply in thread" starts ticked: in a group or a DM, and only when the message replied to is in a thread. */
+export const defaultInThread = (item, line) => (item.kind === "group" || item.kind === "dm") && Boolean((line ?? targetLine(item))?.thread);
 
 /** "chat" (reply to a message), "comment" (record comment on a Base card) or null (cannot reply). */
 export function replyMode(item) {
@@ -36,11 +37,11 @@ export function replyMode(item) {
  * A chat reply: the text (if any), then each attachment as a message of its own (Lark takes one file per message).
  * Stops at the first failure and says what is left to send, so a retry does not repeat what already went out.
  */
-async function chatReply(exec, item, text, { inThread, now, key, chat, attachments }) {
-  const target = replyTarget(item);
+async function chatReply(exec, item, text, { inThread, now, key, chat, attachments, target: chosen }) {
+  const target = chosen ?? replyTarget(item);
   const send = (extra, n, opts) => {
     const args = ["im", "+messages-reply", "--message-id", target, ...extra, "--as", "user", "--format", "json"];
-    if (inThread && item.kind === "group") args.push("--reply-in-thread");
+    if (inThread) args.push("--reply-in-thread");
     if (key) args.push("--idempotency-key", n === 0 ? key : `${key}-${n}`);
     return larkJson(exec, args, opts);
   };
@@ -89,7 +90,8 @@ async function baseComment(exec, item, text, elements) {
 /**
  * Send `text` (plus attachments) for `item`. Returns {ok, line?} or {error, unsent?, line?}. `line` is my own message,
  * for the popup to show at once; `unsent` is what a failure left unsent (text and attachments), to put back in the box.
- * @param {{inThread?: boolean, now?: number, key?: string, chat?: string, elements?: object[], attachments?: object[]}} opts
+ * @param {{inThread?: boolean, now?: number, key?: string, chat?: string, elements?: object[], attachments?: object[], target?: string}} opts
+ *   `target` is the Lark message id of the message to reply to; without it the latest message that is not mine.
  *   `key` is an idempotency key: reuse it to retry one draft. `chat` is the text with <at> tags for a chat message,
  *   `elements` the same as an element list for a Base comment; `text` is what is shown.
  */
@@ -99,8 +101,9 @@ export async function sendReply(exec, item, text, opts = {}) {
   if (!body && attachments.length === 0) return { error: "Tulis sesuatu dulu" };
   const mode = replyMode(item);
   if (!mode) return { error: "Item ini tidak bisa dibalas" };
+  if (opts.target !== undefined && !isMessageId(opts.target)) return { error: "Pesan target tidak valid" };
   if (mode === "comment") {
     return attachments.length ? { error: "Komentar record Base tidak bisa membawa lampiran" } : baseComment(exec, item, body, opts.elements);
   }
-  return chatReply(exec, item, body, { inThread: Boolean(opts.inThread), now: opts.now ?? Date.now(), key: opts.key, chat: opts.chat?.trim(), attachments });
+  return chatReply(exec, item, body, { inThread: Boolean(opts.inThread), now: opts.now ?? Date.now(), key: opts.key, chat: opts.chat?.trim(), attachments, target: opts.target });
 }

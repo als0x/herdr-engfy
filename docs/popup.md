@@ -118,13 +118,18 @@ Groups and DMs whose messages could be loaded, and Lark Base items with a record
 the conversation. It appears once the history is loaded: only then is the message being replied to known. Press Enter or click the enter icon to send; there is
 no confirmation, and what is sent cannot be quietly taken back. Text only. The box says what it replies to ("Membalas
 Rina: …"): that target is fixed when the popup opens, so a newer message arriving while you type does not steal the
-reply. A retry of the same draft carries an idempotency key, so a timeout cannot post it twice (a Base comment has no
+reply. To reply to another message, open the `⋯` menu at the top right of its bubble and pick *Balas di thread* or *Balas*:
+that message becomes the target (it gets a "↩ target balasan" mark, and the line above the box gets a ✕ that goes back to
+the latest message), the thread box is set to match and the box takes the keyboard. The menu is only there for Lark chat
+messages that have an id (not for one still being sent, a Base card or GitLab); with `item_menu` set it also holds one more
+entry, below a rule, that opens that mod (see [Message menu](configuration.md#message-menu)). A retry of the same draft carries an idempotency key, so a timeout cannot post it twice (a Base comment has no
 such key: check the record before retrying after an error).
 
 | Item | What is sent | Command |
 |---|---|---|
 | DM, group | a reply to the latest message that is not yours | `lark-cli im +messages-reply --message-id … --msg-type text --content '{"text":…}'` |
-| Group in a thread | same, with the *Balas di thread* box ticked | adds `--reply-in-thread` |
+| DM or group, in a thread | same, with the *Balas di thread* box ticked (or picked from the message's menu) | adds `--reply-in-thread` |
+| DM or group, a chosen message | the same, to the message picked from its `⋯` menu | `--message-id` is that message, not the latest |
 | Lark Base | a comment on the record the card is about | `lark-cli drive +add-comment --type bitable --block-id <table>!<record>!<view>` |
 
 For a Base comment the table and record come from the card's record link (`lark-cli base +url-resolve`) and the view is

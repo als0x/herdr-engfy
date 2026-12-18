@@ -1,6 +1,6 @@
 // Rendering only. Everything here draws from a plain `ctx` built by main.js; no state lives in this file.
 import { div, svg, image } from "gpui-kit";
-import { v_flex, h_flex, Input, TextView } from "gpui-base";
+import { v_flex, h_flex, Input, TextView, Popover } from "gpui-base";
 import { cleanText, cleanTitle, linkHtml, splitFences } from "./text.js";
 import { kindLabel, ago, clock, splitWho, splitAuthor } from "./format.js";
 
@@ -189,18 +189,30 @@ function linesNote(it, thread) {
 }
 
 /**
- * The icon that opens the mod named by `item_menu` for one message, at the top right of its bubble. Nothing when that is
- * not set or the message is still sending. An element can be used once, so every message builds its own.
+ * The menu of one message: an icon at the top right of its bubble that opens a popover of entries (the two replies, and
+ * the entry that opens the `item_menu` mod). `ctx.actions.menuFor(line)` gives {entries, open, setOpen, pick}, or null
+ * when the message has no menu (nothing to offer, or still sending). An element can be used once: every message builds
+ * its own. The popover closes itself on a press outside it and on Escape; main.js only keeps which one is open.
  */
 function menuIcon(t, l, i, ctx, color) {
-  const open = ctx.actions.itemMenu;
-  if (!open || l.sending) return null;
-  let from = null; // the icon's place when it was pressed: the menu opens under it
-  return h_flex().id("mnu-" + i).absolute().top(4).right(4).size(22).items_center().justify_center().rounded(5).cursor_pointer()
+  const m = ctx.actions.menuFor?.(l);
+  if (!m || m.entries.length === 0) return null;
+  let from = null; // the icon's place when it was pressed: the other mod's popup opens under it
+  const trigger = h_flex().id("mnu-" + i).size(22).items_center().justify_center().rounded(5).cursor_pointer()
     .text_color(color).hover((s) => s.bg(t.hover))
     .on_mouse_down("left", (e) => { from = e.bounds ?? null; })
-    .on_click((_e, cx) => { open(l, from); from = null; cx.notify(); })
     .child(div().text_size(14).line_height("14px").child("\u22ef"));
+  const body = v_flex().id("mnu-body-" + i).w(212).p(5).gap(1).rounded(10).border(1).border_color(t.border).bg(t.popover ?? t.raised)
+    .children(m.entries.flatMap((e, n) => [
+      ...(e.id === "external" && n > 0 ? [div().h(1).my(4).mx(4).bg(t.border)] : []),
+      h_flex().id(`mnu-${i}-${e.id}`).h(32).px(10).gap(8).items_center().rounded(6).cursor_pointer().text_size(13)
+        .text_color(t.foreground).hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => { m.pick(e.id, from, cx); cx.notify(); })
+        .child(e.label),
+    ]));
+  return div().absolute().top(4).right(4).child(
+    Popover.new("pop-" + i).open(m.open).on_open_change((open, cx) => { m.setOpen(open, cx); cx.notify(); })
+      .trigger(trigger).content(body));
 }
 
 /**
@@ -231,14 +243,18 @@ function chatLine(t, l, i, ctx) {
     .children((l.images ?? []).map((key, n) => pictureBlock(t, l, key, n, ctx)))
     .when(Boolean(l.file), (el) => el.child(div().text_size(12).child(fileLabel(l.file) + " · buka lewat Open")))
     .when(Boolean(icon), (el) => el.relative().pr(32).child(icon));
+  // The message a reply goes to now (the latest one that is not mine, or the one chosen from its menu).
+  const aimed = Boolean(ctx.reply?.targetId) && l.id === ctx.reply.targetId && !l.sending;
+  const aim = () => div().text_color(t.accent).child("↩ target balasan");
   const meta = h_flex().gap(6).text_size(11).text_color(t.muted)
     .child(l.who || "—").child(stamp(t, l))
+    .when(aimed, (el) => el.child(aim()))
     .when(Boolean(l.sending), (el) => el.child(sendingMark(t)))
     .when(Boolean(l.hl), (el) => el.child(div().text_color(HIGHLIGHT).child(ctx.item.source === "gitlab" ? "● memicu item ini" : "● pesan yang memicu item ini")));
   if (own) {
     return h_flex().id("ln-" + i).w_full().justify_end()
       .child(v_flex().gap(3).items_end().max_w("80%")
-        .child(h_flex().gap(6).text_size(11).text_color(t.muted).child(stamp(t, l)).when(Boolean(l.sending), (el) => el.child(sendingMark(t))))
+        .child(h_flex().gap(6).text_size(11).text_color(t.muted).child(stamp(t, l)).when(aimed, (el) => el.child(aim())).when(Boolean(l.sending), (el) => el.child(sendingMark(t))))
         .child(bubble));
   }
   const row = h_flex().gap(8).items_start()
@@ -287,7 +303,12 @@ function composer(t, r) {
   return v_flex().gap(5).flex_none()
     .track_focus(r.keyFocus)
     .on_key_down((e, cx) => r.onKey(e, cx))
-    .child(div().text_size(11).text_color(t.muted).truncate().child((r.to?.startsWith("Record:") ? "Komentar ke " : "Membalas ") + r.to))
+    .child(h_flex().gap(6).items_center()
+      .child(div().flex_1().min_w(0).text_size(11).text_color(t.muted).truncate().child((r.to?.startsWith("Record:") ? "Komentar ke " : "Membalas ") + r.to))
+      .when(r.explicit, (el) => el.child(div().id("pv-to-x").size(18).flex_none().flex().items_center().justify_center().rounded(4).cursor_pointer()
+        .text_size(11).text_color(t.muted).hover((s) => s.bg(t.hover))
+        .on_click((_e, cx) => { r.clearTarget(); cx.notify(); })
+        .child(centered("✕")))))
     .when(Boolean(r.mention), (el) => el.child(mentionList(t, r.mention, r.pick)))
     .when(r.attachments.length > 0, (el) => el.child(attachmentRow(t, r)))
     .child(h_flex().h(32).pl(4).pr(4).items_center().gap(4).rounded(6).border(1).border_color(t.border).bg(t.raised)

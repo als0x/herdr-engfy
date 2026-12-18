@@ -15,13 +15,13 @@ import { wrapExec, withDirectLark } from "./shell.js";
 import { gitlabSource, fetchDiscussion } from "./gitlab.js";
 import { downloadImage, sweepImages } from "./img.js";
 import { fetchSelfId, larkDmSource, larkGroupSource, fetchHistory } from "./lark.js";
-import { replyMode, replyLabel, defaultInThread, sendReply } from "./reply.js";
+import { replyMode, replyTarget, replyLabel, defaultInThread, sendReply } from "./reply.js";
 import { mentionQuery, filterMembers, toChatText, toCommentElements } from "./mention.js";
 import { memberMode, fetchMembers, searchPeople } from "./members.js";
 import { addAttachments, parsePicked, withAttachments } from "./attach.js";
 import { pendingLine, settle, drop } from "./outbox.js";
 import { matchSpace } from "./spaces.js";
-import { itemMenuProps, menuAt } from "./menu.js";
+import { itemMenuProps, menuAt, messageMenu } from "./menu.js";
 import { cleanText, cleanTitle } from "./text.js";
 import { kindLabel } from "./format.js";
 import { inboxView, previewView, imageView } from "./ui.js";
@@ -159,11 +159,16 @@ export default class Inbox extends View {
     this.scroll = ScrollHandle.new(); // the conversation opens at its newest message
     this.scrollToEnd = 0;
     this.scrollAt = 0;
-    // The mod a message's menu icon opens (config.json `item_menu`). Empty: no icon, nothing changes.
+    // The mod a message's menu can open (config.json `item_menu`) and what its entry says. Empty: no such entry.
     this.itemMenu = "";
+    this.itemLabel = "";
+    this.menuOpen = null; // the id of the message whose menu is open
+    this.target = null; // a message chosen from its menu to be replied to: {id, label}; null = the latest one that is not mine
     cx.spawn(async (cx) => {
       const text = await readTextFile(appHome() + "/inbox/config.json").catch(() => null);
-      this.itemMenu = parseConfig(text).config.item_menu;
+      const cfg = parseConfig(text).config;
+      this.itemMenu = cfg.item_menu;
+      this.itemLabel = cfg.item_menu_label;
       cx.notify();
     });
     if (!it) return;
@@ -239,6 +244,13 @@ export default class Inbox extends View {
       else this.submitReply(cx);
     });
     this.input.on("change", (_e, cx) => { this.updateMention(cx); cx.notify(); });
+  }
+
+  /** A message chosen from its menu becomes the one the reply goes to, in a thread or not; the box takes the keyboard. */
+  chooseTarget(line, thread) {
+    this.target = { id: line.id, label: replyLabel(this.replyItem, line) };
+    this.inThread = thread;
+    this.input?.focus();
   }
 
   /** Who the name being typed can be: the chat's members that match, or the people found for the typed words. */
@@ -372,7 +384,8 @@ export default class Inbox extends View {
     const comment = this.replyMode === "comment";
     const chat = comment ? undefined : toChatText(content).trim();
     const inThread = this.inThread;
-    const sig = [chat ?? text, inThread, ...files.map((f) => f.path)].join("\u0000");
+    const target = this.target?.id;
+    const sig = [chat ?? text, inThread, target, ...files.map((f) => f.path)].join("\u0000");
     const draft = this.pending?.sig === sig ? this.pending : { sig, key: "inbox-" + Math.random().toString(36).slice(2, 14) };
     this.pending = null;
     const mine = pendingLine(++this.outboxCount, withAttachments(text, files));
@@ -387,7 +400,7 @@ export default class Inbox extends View {
     cx.notify();
     cx.spawn(async (cx) => {
       const r = await sendReply(run_, it, text, {
-        inThread, key: draft.key, attachments: files, ...(comment ? { elements: toCommentElements(content) } : { chat }),
+        inThread, target, key: draft.key, attachments: files, ...(comment ? { elements: toCommentElements(content) } : { chat }),
       });
       if (r.error) {
         this.outbox = r.line ? settle(this.outbox, mine.id, r.line) : drop(this.outbox, mine.id);
@@ -399,7 +412,8 @@ export default class Inbox extends View {
         this.replyStatus = { kind: "error", text: r.error };
       } else {
         this.outbox = settle(this.outbox, mine.id, r.line);
-        this.replyStatus = { kind: "sent", text: this.replyMode === "comment" ? "Komentar terkirim ke record Base" : it.kind === "group" ? (inThread ? "Terkirim di thread" : "Terkirim ke grup") : "Terkirim" };
+        if (this.target?.id === target) this.target = null; // the next reply goes to the latest message again
+        this.replyStatus = { kind: "sent", text: this.replyMode === "comment" ? "Komentar terkirim ke record Base" : inThread ? "Terkirim di thread" : it.kind === "group" ? "Terkirim ke grup" : "Terkirim" };
       }
       cx.notify();
     });
@@ -446,7 +460,10 @@ export default class Inbox extends View {
       space: it && it.source === "gitlab" ? matchSpace(it.project ?? null, spaces()) : null,
       reply: this.replyMode && it ? {
         input: this.input,
-        to: this.replyTo,
+        to: this.target ? this.target.label : this.replyTo,
+        explicit: Boolean(this.target),
+        targetId: this.replyMode === "chat" ? (this.target?.id ?? replyTarget(this.replyItem)) : null,
+        clearTarget: () => { this.target = null; this.inThread = defaultInThread(this.replyItem); },
         hasText: this.input.value().trim() !== "" || this.attachments.length > 0,
         keyFocus: this.keyFocus,
         mention: this.mention ? this.mentionView() : null,
@@ -459,14 +476,29 @@ export default class Inbox extends View {
         drop: (paths, cx) => { if (this.replyMode === "chat") { this.addFiles(paths); cx.notify(); } },
         onKey: (e, cx) => this.onMentionKey(e, cx),
         status: this.replyStatus,
-        canThread: this.replyItem?.kind === "group",
+        canThread: this.replyMode === "chat",
         inThread: this.inThread,
         note: this.replyMode === "comment" ? "Jadi komentar di record Base ini (muncul di panel komentar record)." : "",
         toggleThread: () => { this.inThread = !this.inThread; },
         submit: (cx) => this.submitReply(cx),
       } : null,
       actions: {
-        ...(this.itemMenu && it ? { itemMenu: (line, from) => openOverlay({ mod: this.itemMenu, props: itemMenuProps(it, line), kind: "popup", ...place(from) }) } : {}),
+        // The menu of one message: the two replies (Lark chat) and the entry of the `item_menu` mod. null = no menu.
+        menuFor: (line) => {
+          if (!it) return null;
+          const entries = messageMenu(it, line, { mode: this.replyMode, extra: this.itemMenu ? this.itemLabel : "" });
+          if (entries.length === 0) return null;
+          return {
+            entries,
+            open: this.menuOpen === line.id,
+            setOpen: (open) => { this.menuOpen = open ? line.id : this.menuOpen === line.id ? null : this.menuOpen; },
+            pick: (entry, from) => {
+              this.menuOpen = null;
+              if (entry === "external") openOverlay({ mod: this.itemMenu, props: itemMenuProps(it, line), kind: "popup", ...place(from) });
+              else this.chooseTarget(line, entry === "thread");
+            },
+          };
+        },
         close: dismiss,
         showImage: (messageId, key, cx) => this.showImage(messageId, key, cx),
         openImage: (path) => openOverlay({ mod: "inbox", props: { image: path }, kind: "dialog", width: 0.7, height: 0.85 }),

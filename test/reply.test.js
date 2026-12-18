@@ -39,16 +39,44 @@ test("a chat reply runs lark-cli im +messages-reply as the user and returns my o
   assert.deepEqual(r, { ok: true, line: { id: "om_new", who: "Kamu", own: true, text: "oke gue cek", time: 120_000 } });
 });
 
-test("--reply-in-thread is added only for a group and only when asked", async () => {
-  const a = recorder(() => ok({ message_id: "om_n" }));
-  await sendReply(a.exec, grp, "hi", { inThread: true });
-  assert.ok(a.calls[0].includes("--reply-in-thread"));
-  const b = recorder(() => ok({ message_id: "om_n" }));
-  await sendReply(b.exec, grp, "hi", { inThread: false });
-  assert.ok(!b.calls[0].includes("--reply-in-thread"));
-  const c = recorder(() => ok({ message_id: "om_n" }));
-  await sendReply(c.exec, dm, "hi", { inThread: true });
-  assert.ok(!c.calls[0].includes("--reply-in-thread"));
+test("--reply-in-thread is added only when asked, in a group and in a DM", async () => {
+  for (const item of [grp, dm]) {
+    const a = recorder(() => ok({ message_id: "om_n" }));
+    await sendReply(a.exec, item, "hi", { inThread: true });
+    assert.ok(a.calls[0].includes("--reply-in-thread"), item.kind);
+    const b = recorder(() => ok({ message_id: "om_n" }));
+    await sendReply(b.exec, item, "hi", { inThread: false });
+    assert.ok(!b.calls[0].includes("--reply-in-thread"), item.kind);
+  }
+});
+
+test("a chosen message is the one replied to, not the latest of the conversation", async () => {
+  const { exec, calls } = recorder(() => ok({ message_id: "om_n" }));
+  await sendReply(exec, grp, "hi", { target: "om_g1" });
+  assert.equal(calls[0][calls[0].indexOf("--message-id") + 1], "om_g1");
+  const none = recorder(() => ok({ message_id: "om_n" }));
+  await sendReply(none.exec, grp, "hi", {});
+  assert.equal(none.calls[0][none.calls[0].indexOf("--message-id") + 1], "om_g2");
+});
+
+test("a chosen message that is not a Lark message id is refused before anything is sent", async () => {
+  for (const bad of ["pending-1", "mr", "om_x y", "--as", ""]) {
+    const { exec, calls } = recorder(() => ok({}));
+    const r = await sendReply(exec, grp, "hi", { target: bad });
+    assert.match(r.error, /target/i, bad);
+    assert.equal(calls.length, 0, bad);
+  }
+});
+
+test("the chosen message goes on every message of a reply with attachments", async () => {
+  const { exec, calls } = rec3(() => ok({ message_id: "om_n" }));
+  await sendReply(exec, grp, "hi", { target: "om_g1", attachments: [att("/a/b.png")] });
+  assert.ok(calls.every((c) => c.args[c.args.indexOf("--message-id") + 1] === "om_g1"));
+});
+
+test("replyLabel can describe a chosen message instead of the default one", () => {
+  assert.equal(replyLabel(grp, { id: "om_g1", who: "Budi", text: "deploy gagal" }), "Budi: deploy gagal");
+  assert.equal(replyLabel(grp, { id: "om_g1", who: "Budi", images: ["i"] }), "Budi: [gambar]");
 });
 
 test("empty text sends nothing", async () => {
@@ -137,7 +165,8 @@ test("defaultInThread follows the message being replied to, not any older line o
   assert.equal(defaultInThread(threaded), false); // the target is b, a plain main-chat message
   const last = { ...grp, lines: [line("b"), line("a", { thread: "omt_1", tpos: 2 })] };
   assert.equal(defaultInThread(last), true);
-  assert.equal(defaultInThread({ ...dm, lines: [line("a", { thread: "omt_1", tpos: 2 })] }), false); // only groups
+  assert.equal(defaultInThread({ ...dm, lines: [line("a", { thread: "omt_1", tpos: 2 })] }), true); // a DM has threads too
+  assert.equal(defaultInThread({ ...base, lines: [line("a", { thread: "omt_1", tpos: 2 })] }), false); // a record comment has none
 });
 
 const att = (path) => makeAttachment(path);
