@@ -69,3 +69,12 @@ export function applyResults(state, results, startedAt, intervalMs) {
   for (const [key, b] of Object.entries(next.backoff)) if (b.error) errors[key] = b.error;
   return { state: next, toNotify, summaries, warnings, errors };
 }
+
+/** A poll is given this long: its commands stop after 30 s each, and a cycle runs a few of them at once or one after another. */
+export const CYCLE_LIMIT_MS = 120_000;
+
+/**
+ * A poll that never finished (a command whose promise never settled) would keep `busy` set for good and no poll would start
+ * again: nothing new would show until the mod was reloaded. After the limit it is counted as lost.
+ */
+export const cycleStuck = (busy, startedAt, now) => busy === true && now - startedAt > CYCLE_LIMIT_MS;

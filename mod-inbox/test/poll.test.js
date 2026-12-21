@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULTS } from "../mod/config.js";
 import { emptyState, applySnapshot, markDone, selectItems } from "../mod/store.js";
-import { runCycle, applyResults } from "../mod/poll.js";
+import { runCycle, applyResults, cycleStuck, CYCLE_LIMIT_MS } from "../mod/poll.js";
 
 const T0 = 1_000_000;
 const INTERVAL = 45_000;
@@ -152,4 +152,15 @@ test("an unchanged or first-seen fingerprint does not re-baseline", () => {
   assert.equal(first.state.fingerprint.gitlab, "a");
   const second = applyResults(first.state, ok([gl(1), gl(2)], "a"), T0 + 1, INTERVAL);
   assert.deepEqual(second.toNotify.map((i) => i.id), ["gl:2"]);
+});
+
+test("cycleStuck: a poll that has been running longer than the limit is lost, one that is idle or recent is not", () => {
+  assert.equal(cycleStuck(true, T0, T0 + CYCLE_LIMIT_MS + 1), true);
+  assert.equal(cycleStuck(true, T0, T0 + CYCLE_LIMIT_MS), false);
+  assert.equal(cycleStuck(true, T0, T0 + 5_000), false);
+  assert.equal(cycleStuck(false, T0, T0 + 10 * CYCLE_LIMIT_MS), false);
+});
+
+test("the limit is longer than the slowest command (30 s) run one after another a few times", () => {
+  assert.ok(CYCLE_LIMIT_MS >= 90_000);
 });

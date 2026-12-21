@@ -9,7 +9,7 @@ import {
 import { readdir, unlink } from "fs/promises";
 import { parseConfig } from "./config.js";
 import { emptyState, loadState, markRead, markAllRead, markDone, snooze, selectItems, unreadCount, relevel } from "./store.js";
-import { runCycle, applyResults } from "./poll.js";
+import { cycleStuck, runCycle, applyResults } from "./poll.js";
 import { tryAcquire } from "./lock.js";
 import { wrapExec, withDirectLark } from "./shell.js";
 import { gitlabSource, fetchDiscussion, fetchServiceMrs } from "./gitlab.js";
@@ -112,6 +112,7 @@ export default class Inbox extends View {
     this.focusBusy = false;
     this.focusDirty = true;
     this.focusAt = 0;
+    this.gen = 0; // which poll counts: raised when one is given up on
     this.focusFrac = cleanFrac(shared(FRAC_KEY));
     this.colH = 0; // the column's height in px, reported by the layout
     this.dragFrom = null; // {y, frac} while the divider is being dragged
@@ -594,6 +595,7 @@ export default class Inbox extends View {
     this.updateBadge(now);
     if (this.ticks % 30 === 0) cx.notify(); // keep the "5m ago" labels fresh
     this.focusTick(cx, now);
+    if (cycleStuck(this.busy, this.lastStart, now)) { this.gen++; this.busy = false; } // a poll that never finished: start anew, ignore it if it ever ends
     if (checking() || this.busy) return;
     if (now - this.lastStart < this.config.interval_seconds * 1000) return;
     const lock = tryAcquire(shared(LOCK_KEY), this.owner, now, this.config.interval_seconds * 2000 + 30_000);
@@ -601,13 +603,14 @@ export default class Inbox extends View {
     setShared(LOCK_KEY, lock.lock);
     this.lastStart = now;
     this.busy = true;
+    const gen = this.gen;
     cx.spawn(async (cx) => {
       try {
-        await this.cycle(now);
+        await this.cycle(now, gen);
       } catch (e) {
-        setShared(STATUS_KEY, { ...getStatus(), errors: { inbox: String(e?.message ?? e) } });
+        if (gen === this.gen) setShared(STATUS_KEY, { ...getStatus(), errors: { inbox: String(e?.message ?? e) } });
       } finally {
-        this.busy = false;
+        if (gen === this.gen) this.busy = false;
         cx.notify();
       }
     });
@@ -661,12 +664,13 @@ export default class Inbox extends View {
     openOverlay({ mod: "inbox", props: { preview: row.id, mr: row }, kind: "dialog", width: 0.8, height: 0.85 });
   }
 
-  async cycle(startedAt) {
+  async cycle(startedAt, gen) {
     const text = await readTextFile(appHome() + "/inbox/config.json").catch(() => null);
     const parsed = parseConfig(text);
     this.config = parsed.config;
     const sources = [gitlabSource(run_), larkDmSource(run_, getSelfId), larkGroupSource(run_, getSelfId)];
     const results = await runCycle({ sources, config: this.config, state: getState(), now: startedAt });
+    if (gen !== this.gen) return; // it was given up on while it ran: a newer poll owns the state
     // Apply to the CURRENT state: the user may have clicked while the fetches were running.
     const r = applyResults(relevel(getState(), this.config), results, startedAt, this.config.interval_seconds * 1000);
     putState(r.state);
