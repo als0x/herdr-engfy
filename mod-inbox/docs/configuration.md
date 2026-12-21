@@ -29,7 +29,7 @@ defaults and the problem is shown in the panel footer. See [`config.example.json
 | `filters.lark_groups` | The Lark groups to follow, by **name**. `["*"]` = every group you follow. `["backend"]` = every message of that group is fetched; any other group only shows the messages that **@ you**. `[]` = only mentions, from every group. Matching ignores case. |
 | `filters.lark_bases` | Lark Bases whose automation messages (comment mentions, new comments) get their own `base` item. Each entry is a Base URL or token, e.g. `"https://x.larksuite.com/base/<token>?table=..."`. Empty = Base messages stay ordinary DMs. |
 | `filters.lark_group_only_mention` | `true`: only group messages that @ you. Default `false`: all messages. |
-| `filters.lark_respect_mute` | `true` (default): groups you muted in Lark are not fetched at all. |
+| `filters.lark_respect_mute` | `true` (default): groups you muted in Lark are not read; only a message in one that @ you still shows (see below). `false`: they are read like any other group. |
 
 ## Levels
 
@@ -42,8 +42,9 @@ change level at the next poll, not only the ones that arrive afterwards. Taking 
 
 A message that @ you in a group that `lark_groups` does not name still shows, as an item of its own and at the group level
 (`sources.lark.group`, so it notifies when that is `notify`). Those groups are not read one by one: a second, single search
-over every group (`--is-at-me`) finds the mentions, so a quiet group is found as well as a busy one. Groups you muted stay out when
-`lark_respect_mute` is on.
+over every group (`--is-at-me`) finds the mentions, so a quiet group is found as well as a busy one. A group you muted stays out
+when `lark_respect_mute` is on, except for a message that @ you: that shows the same way, as a mention. This takes a second
+list of your chats (to tell which ones are muted) and, when you have muted groups, one more search per poll.
 
 ## Behaviour you should know
 

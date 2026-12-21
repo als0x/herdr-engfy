@@ -87,9 +87,10 @@ test("parseGroupMessages: a message without a mentions field is not a mention", 
   assert.deepEqual(parseGroupMessages([msg], names, cfg({ filters: { lark_group_only_mention: true } }), SELF), []);
 });
 
+const withMuted = { ok: true, data: { chats: [...fx.chats.data.chats, { chat_id: "oc_muted", name: "Quiet" }], has_more: false } };
 const router = (calls) => async (_c, args) => {
   calls.push(args);
-  if (args[1] === "+chat-list") return { code: 0, stdout: JSON.stringify(fx.chats), stderr: "" };
+  if (args[1] === "+chat-list") return { code: 0, stdout: JSON.stringify(args.includes("--exclude-muted") ? fx.chats : withMuted), stderr: "" };
   return { code: 0, stdout: JSON.stringify(fx.messages), stderr: "" };
 };
 
@@ -101,15 +102,16 @@ test("fetchGroups: lists chats with --exclude-muted, then searches by chat ids",
   assert.ok(calls[0].includes("--exclude-muted"));
   assert.ok(calls[0].includes("--page-all"));
   assert.equal(calls[0][calls[0].indexOf("--sort") + 1], "active_time");
-  assert.equal(calls[1][calls[1].indexOf("--chat-id") + 1], "oc_backend,oc_random");
-  assert.ok(!calls[1].includes("--is-at-me"));
-  assert.match(calls[1][calls[1].indexOf("--start") + 1], /^\d{4}-\d\d-\d\dT/);
+  assert.equal(calls[2][calls[2].indexOf("--chat-id") + 1], "oc_backend,oc_random");
+  assert.ok(!calls[2].includes("--is-at-me"));
+  assert.match(calls[2][calls[2].indexOf("--start") + 1], /^\d{4}-\d\d-\d\dT/);
 });
 
 test("fetchGroups: --exclude-muted only when lark_respect_mute, --is-at-me only when only_mention", async () => {
   const calls = [];
   await fetchGroups(router(calls), cfg({ filters: { lark_respect_mute: false, lark_group_only_mention: true } }), Date.now(), SELF);
   assert.ok(!calls[0].includes("--exclude-muted"));
+  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 1, "muted groups are read in full, so there is no second list");
   assert.ok(calls[1].includes("--is-at-me"));
 });
 
@@ -118,11 +120,11 @@ test("fetchGroups: the chat list is cached for 10 minutes in the given cache obj
   const cache = {};
   await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF, cache);
   await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF, cache);
-  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 1);
-  assert.equal(calls.filter((a) => a[1] === "+messages-search").length, 2);
+  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 2, "the list without muted groups and the full list, once");
+  assert.equal(calls.filter((a) => a[1] === "+messages-search").length, 4, "two per cycle: the followed groups, and the mentions in the muted one");
   cache.at -= 11 * 60_000;
   await fetchGroups(router(calls), DEFAULTS, Date.now(), SELF, cache);
-  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 2);
+  assert.equal(calls.filter((a) => a[1] === "+chat-list").length, 4);
 });
 
 test("fetchGroups: warnings are returned and a failing chat-list is an error", async () => {
@@ -139,7 +141,7 @@ test("fetchGroups: a failing search is an error, and no groups means no search",
   const calls = [];
   const empty = await fetchGroups(async (_c, a) => { calls.push(a); return { code: 0, stdout: JSON.stringify({ ok: true, data: { chats: [] } }), stderr: "" }; }, DEFAULTS, Date.now(), SELF);
   assert.deepEqual(empty.items, []);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2, "the two chat lists, and no search");
 });
 
 test("larkGroupSource: delta source, enabled unless group is off, error when self id fails", async () => {
@@ -227,8 +229,9 @@ test("fetchGroups: with lark_groups [] only mentions are searched; '*' makes one
   assert.equal(s.length, 1);
   assert.ok(s[0].includes("--is-at-me"));
   const star = [];
-  await fetchGroups(router(star), DEFAULTS, Date.now(), SELF);
-  assert.equal(star.filter((a) => a[1] === "+messages-search").length, 1);
+  const noMuted = async (_c, args) => { star.push(args); return { code: 0, stdout: JSON.stringify(args[1] === "+chat-list" ? fx.chats : fx.messages), stderr: "" }; };
+  await fetchGroups(noMuted, DEFAULTS, Date.now(), SELF);
+  assert.equal(star.filter((a) => a[1] === "+messages-search").length, 1, "no muted group, no search for its mentions");
 });
 
 test("parseGroupMessages: a message from a group that is not named is a mention item at the group level", () => {
@@ -237,4 +240,49 @@ test("parseGroupMessages: a message from a group that is not named is a mention 
   assert.equal(random.mentioned, true);
   assert.equal(random.level, "notify");
   assert.ok(!items.find((i) => i.id === "lk:grp:oc_backend").mentioned);
+});
+
+const mention = (id, chat) => ({ ...fx.messages.data.messages[1], message_id: id, chat_id: chat, chat_name: chat, mentions: [{ id: SELF }] });
+const mutedExec = (calls, found) => async (_c, args) => {
+  calls.push(args);
+  if (args[1] === "+chat-list") return { code: 0, stdout: JSON.stringify(args.includes("--exclude-muted") ? fx.chats : withMuted), stderr: "" };
+  return { code: 0, stdout: JSON.stringify({ ok: true, data: { messages: args.includes("--is-at-me") ? found : [] } }), stderr: "" };
+};
+
+test("fetchGroups: a message that @ me in a group I muted still shows, as a mention item; the group is not read in full", async () => {
+  const calls = [];
+  const r = await fetchGroups(mutedExec(calls, [mention("m1", "oc_muted")]), DEFAULTS, Date.now(), SELF);
+  const it = r.items.find((i) => i.id === "lk:grp:oc_muted");
+  assert.ok(it, "the mention in the muted group is an item");
+  assert.equal(it.mentioned, true, "a mention is kept even if lark_groups stops naming the group");
+  assert.equal(it.meta, "Quiet · Lark", "the muted group's name comes from the full list");
+  assert.ok(!calls.some((a) => a[1] === "+messages-search" && (a[a.indexOf("--chat-id") + 1] ?? "").includes("oc_muted")), "never fetched by chat id");
+});
+
+test("fetchGroups: with lark_groups [] the mentions in muted groups are found as well", async () => {
+  const r = await fetchGroups(mutedExec([], [mention("m1", "oc_muted")]), cfg({ filters: { lark_groups: [] } }), Date.now(), SELF);
+  assert.deepEqual(r.items.map((i) => i.id), ["lk:grp:oc_muted"]);
+});
+
+test("fetchGroups: a muted group that cannot be listed degrades to the old behaviour with a warning, and is tried again at the next cycle", async () => {
+  const calls = [];
+  const exec = async (_c, args) => {
+    calls.push(args);
+    if (args[1] === "+chat-list") return args.includes("--exclude-muted") ? { code: 0, stdout: JSON.stringify(fx.chats), stderr: "" } : { code: 1, stdout: "", stderr: "boom" };
+    return { code: 0, stdout: JSON.stringify(fx.messages), stderr: "" };
+  };
+  const cache = {};
+  const r = await fetchGroups(exec, DEFAULTS, Date.now(), SELF, cache);
+  assert.equal(r.error, undefined, "the groups I follow still load");
+  assert.ok(r.items.length > 0);
+  assert.ok(r.warnings.some((w) => /muted/.test(w)));
+  await fetchGroups(exec, DEFAULTS, Date.now(), SELF, cache);
+  assert.equal(calls.filter((a) => a[1] === "+chat-list" && !a.includes("--exclude-muted")).length, 2);
+});
+
+test("parseGroupMessages: a message in a muted group that does not @ me is dropped, whatever lark_group_only_mention says", () => {
+  const plain = { ...fx.messages.data.messages[0], chat_id: "oc_muted", message_id: "m9", mentions: [] };
+  const items = parseGroupMessages([plain, mention("m1", "oc_muted")], new Map([["oc_muted", "Quiet"]]), cfg({ filters: { lark_group_only_mention: false } }), SELF, new Set(["oc_muted"]));
+  assert.deepEqual(items.map((i) => i.msgIds), [["m1"]]);
+  assert.equal(items[0].mentioned, true);
 });

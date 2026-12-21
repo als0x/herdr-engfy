@@ -236,12 +236,13 @@ export function resolveGroups(chats, config) {
 const mentionsMe = (m, selfId) => (m.mentions ?? []).some((x) => x.id === selfId || x.id === "all" || x.key === "@_all");
 
 /** @param {Map<string, string>} chats chat_id -> name */
-export function parseGroupMessages(messages, chats, config, selfId) {
+export function parseGroupMessages(messages, chats, config, selfId, mutedIds = new Set()) {
   const onlyMention = config.filters.lark_group_only_mention;
   const byChat = new Map();
   for (const m of messages) {
     if (m.deleted || m.sender?.id === selfId) continue;
-    if (onlyMention && !mentionsMe(m, selfId)) continue;
+    // A muted group is only ever read for messages that @ me.
+    if ((onlyMention || mutedIds.has(m.chat_id)) && !mentionsMe(m, selfId)) continue;
     const list = byChat.get(m.chat_id) ?? [];
     list.push({ ...m, ms: parseLarkTime(m.create_time) });
     byChat.set(m.chat_id, list);
@@ -261,7 +262,7 @@ export function parseGroupMessages(messages, chats, config, selfId) {
       url: newest.message_app_link ?? null,
       time: newest.ms,
       level: selected ? larkLevel(config, "group", name) : config.sources.lark.group,
-      ...(selected ? {} : { mentioned: true }),
+      ...(selected && !mutedIds.has(chatId) ? {} : { mentioned: true }),
       latest: newest.message_id,
       msgIds: list.map((m) => m.message_id),
       count: list.length,
@@ -272,16 +273,26 @@ export function parseGroupMessages(messages, chats, config, selfId) {
 
 async function listChats(exec, config, cache) {
   const key = String(config.filters.lark_respect_mute);
-  if (cache.chats && cache.key === key && Date.now() - cache.at < CHAT_CACHE_MS) return { chats: cache.chats };
+  if (cache.chats && cache.key === key && Date.now() - cache.at < CHAT_CACHE_MS) return { chats: cache.chats, muted: cache.muted ?? [] };
   const args = ["im", "+chat-list", "--as", "user", "--sort", "active_time", "--page-size", "100", "--page-all", "--format", "json"];
-  if (config.filters.lark_respect_mute) args.push("--exclude-muted");
-  const { json, error } = await larkJson(exec, args);
-  if (error) return { error };
-  const chats = (json?.data?.chats ?? []).map((c) => ({ chat_id: c.chat_id, name: c.name ?? "" }));
+  const respectMute = config.filters.lark_respect_mute;
+  // A muted group is not read in full, but a message in it that @ me still shows: the full list, without --exclude-muted,
+  // tells which groups are muted (the ones the other list leaves out).
+  const [followed, full] = await Promise.all([
+    larkJson(exec, respectMute ? [...args, "--exclude-muted"] : args),
+    respectMute ? larkJson(exec, args) : Promise.resolve(null),
+  ]);
+  if (followed.error) return { error: followed.error };
+  const toChats = (r) => (r?.json?.data?.chats ?? []).map((c) => ({ chat_id: c.chat_id, name: c.name ?? "" }));
+  const chats = toChats(followed);
+  const seen = new Set(chats.map((c) => c.chat_id));
+  const muted = full && !full.error ? toChats(full).filter((c) => !seen.has(c.chat_id)) : [];
+  if (full?.error) return { chats, muted, warning: "the groups you muted could not be listed, so a message that @ you in one of them may be missing" }; // not cached: tried again next cycle
   cache.chats = chats;
+  cache.muted = muted;
   cache.key = key;
   cache.at = Date.now();
-  return { chats };
+  return { chats, muted };
 }
 
 /** Split messages (newest first from the API) into theirs and mine, oldest first, deleted ones dropped. */
@@ -371,12 +382,14 @@ export async function fetchGroups(exec, config, since, selfId, cache = {}) {
   const listed = await listChats(exec, config, cache);
   if (listed.error) return { items: [], error: listed.error, warnings: [] };
   const { fetchIds, mentionIds, warnings } = resolveGroups(listed.chats, config);
+  if (listed.warning) warnings.push(listed.warning);
+  const mutedIds = new Set(listed.muted.map((c) => c.chat_id));
   // The groups that are named are read in full; every other group only for messages that @ me.
   // The others are not searched chat by chat (a quiet group would be missed past 20): one search over every group for
   // messages that @ me, of which only the groups that are followed, not muted and not named are kept.
   const searches = [
     { ids: fetchIds, atMe: config.filters.lark_group_only_mention, keep: null },
-    { ids: null, atMe: true, keep: new Set(mentionIds) },
+    { ids: null, atMe: true, keep: new Set([...mentionIds, ...mutedIds]) },
   ].filter((s) => (s.ids ? s.ids.length > 0 : s.keep.size > 0));
   if (searches.length === 0) return { items: [], warnings };
   const results = await Promise.all(searches.map((s) => larkJson(exec, [
@@ -387,9 +400,9 @@ export async function fetchGroups(exec, config, since, selfId, cache = {}) {
   ])));
   const failed = results.find((r) => r.error);
   if (failed) return { items: [], error: failed.error, warnings };
-  const names = new Map(listed.chats.map((c) => [c.chat_id, c.name]));
+  const names = new Map([...listed.chats, ...listed.muted].map((c) => [c.chat_id, c.name]));
   const messages = results.flatMap((r, i) => (r.json?.data?.messages ?? []).filter((m) => !searches[i].keep || searches[i].keep.has(m.chat_id)));
-  return { items: parseGroupMessages(messages, names, config, selfId), warnings };
+  return { items: parseGroupMessages(messages, names, config, selfId, mutedIds), warnings };
 }
 
 /** @param {() => Promise<string>} getSelfId */
