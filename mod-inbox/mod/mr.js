@@ -44,6 +44,20 @@ export function parseDiff(diff, maxRows = 2000) {
   return { rows, adds, dels, cut };
 }
 
+const CHAR_PX = 7.3; // one column of Menlo at 12 px, rounded up so the end of a line is never cut
+const WIDE = /[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60\uffe0-\uffe6\u{1f000}-\u{1faff}]/u;
+
+/** The width in pixels the widest row of a diff needs, so its pane can scroll sideways to the end of a long line. */
+export function codeWidth(rows) {
+  let cols = 0;
+  for (const r of rows) {
+    let n = 0;
+    for (const ch of String(r.text ?? "")) n += ch === "\t" ? 4 : WIDE.test(ch) ? 2 : 1;
+    if (n > cols) cols = n;
+  }
+  return Math.ceil(cols * CHAR_PX);
+}
+
 const WAITING = new Set(["pending", "created", "waiting_for_resource", "preparing", "scheduled"]);
 
 /**

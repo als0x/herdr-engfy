@@ -3,6 +3,7 @@ import { div } from "gpui-kit";
 import { v_flex, h_flex, TextView } from "gpui-base";
 import { small, spinner, loadingBlock } from "./ui.js";
 import { clock } from "./format.js";
+import { codeWidth } from "./mr.js";
 
 const GREEN = "#4cc38a";
 const RED = "#ef6b6b";
@@ -89,15 +90,16 @@ function fileRow(t, f, i, mr) {
 
 const numCell = (t, n) => div().w(44).flex_none().pr(8).flex().justify_end().text_color(t.muted).child(n == null ? "" : String(n));
 
-function diffRow(t, row, i, marked) {
+// `wide` is the least width a row takes (the two number columns, the sign and the longest line): a row past the pane scrolls sideways.
+function diffRow(t, row, i, marked, wide) {
   const bg = row.t === "a" ? ADD_BG : row.t === "d" ? DEL_BG : row.t === "h" ? HUNK_BG : null;
   const sign = row.t === "a" ? "+" : row.t === "d" ? "−" : "";
-  return h_flex().id("mr-r-" + i).w_full().items_start().font_family(MONO).text_size(12).line_height("20px")
+  return h_flex().id("mr-r-" + i).w_full().min_w(wide).items_start().font_family(MONO).text_size(12).line_height("20px")
     .when(Boolean(bg), (el) => el.bg(bg))
     .when(marked, (el) => el.border_l(3).border_color(AMBER))
     .child(numCell(t, row.o)).child(numCell(t, row.n))
     .child(div().w(20).flex_none().text_center().text_color(row.t === "a" ? GREEN : RED).child(sign))
-    .child(div().flex_1().min_w(0).overflow_hidden().whitespace_nowrap().text_color(row.t === "h" ? "#9db0ff" : t.foreground).child(row.text));
+    .child(div().flex_1().min_w(0).whitespace_nowrap().text_color(row.t === "h" ? "#9db0ff" : t.foreground).child(row.text));
 }
 
 // An inline comment sits under its row, in line with the code (past the two number columns).
@@ -122,6 +124,7 @@ function changesBody(t, mr) {
     .child(v_flex().id("mr-files").flex_1().min_h(0).overflow_y_scrollbar().gap(2).children(c.files.map((f, i) => fileRow(t, f, i, mr))))
     .when(c.more, (el) => el.child(div().px(10).pt(6).text_size(11).text_color(t.muted).child("More files on GitLab.")))
     .when(c.more && Boolean(c.diffsUrl), (el) => el.child(h_flex().px(10).pt(4).child(small(t, "mr-more-files", "Open on GitLab", () => mr.openUrl(c.diffsUrl)))));
+  const wide = cur ? 108 + codeWidth(cur.rows) + 16 : 0; // 44 + 44 + 20 of the gutters, and some air after the longest line
   const right = !cur
     ? v_flex().flex_1().min_w(0).items_center().justify_center().text_size(12).text_color(t.muted).child("No files changed.")
     : v_flex().flex_1().min_w(0).min_h(0)
@@ -132,14 +135,14 @@ function changesBody(t, mr) {
         .when(Boolean(cur.mode), (el) => el.child(div().flex_none().text_size(11).text_color(AMBER).child("mode changed")))
         .child(div().flex_1())
         .when(cur.commentCount > 0, (el) => el.child(div().flex_none().text_size(11.5).text_color(AMBER).child(cur.commentCount + (cur.commentCount === 1 ? " comment" : " comments")))))
-      .child(v_flex().id("mr-diff").flex_1().min_h(0).overflow_y_scrollbar().track_scroll(mr.scroll).bg(t.background).py(4)
+      .child(v_flex().id("mr-diff").flex_1().min_h(0).overflow_scrollbar().track_scroll(mr.scroll).bg(t.background).py(4)
         .when(cur.state === "large", (el) => el.child(v_flex().p(12).gap(8).items_start()
           .child(div().text_size(12).text_color(t.muted).child("This diff is too large to show here."))
           .when(Boolean(c.diffsUrl), (b) => b.child(small(t, "mr-large-open", "Open on GitLab", () => mr.openUrl(c.diffsUrl))))))
         .when(cur.state !== "large" && cur.rows.length === 0, (el) => el.child(div().p(12).text_size(12).text_color(t.muted).child("No text changes in this file (binary, empty or only its mode).")))
         .when(cur.state === "generated" && cur.rows.length > 0, (el) => el.child(div().px(12).py(4).text_size(11).text_color(AMBER).child("Generated file")))
         .children(cur.rows.flatMap((row, i) => [
-          diffRow(t, row, i, cur.mark === i),
+          diffRow(t, row, i, cur.mark === i, wide),
           ...cur.comments(i).map((l, k) => commentBlock(t, l, i + "-" + k, mr)),
         ]))
         .when(cur.hidden > 0, (el) => el.child(h_flex().p(8).child(small(t, "mr-show-more", `Show ${Math.min(300, cur.hidden)} more rows`, (cx) => mr.showMore(cur.path)))))

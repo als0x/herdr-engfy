@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { parseDiff, statusKind, statusWord, groupStages, tailLog, logTone, fmtDuration, findRow, refreshWanted, autoOpen } from "../mod/mr.js";
+import { parseDiff, codeWidth, statusKind, statusWord, groupStages, tailLog, logTone, fmtDuration, findRow, refreshWanted, autoOpen } from "../mod/mr.js";
 
 const D = (...lines) => lines.join("\n") + "\n";
 
@@ -320,4 +320,18 @@ test("tailLog drops the timestamp and stream prefix GitLab puts on each line, an
     "plain line without a prefix",
   ].join("\n");
   assert.deepEqual(tailLog(raw), ["Saving cache", "Creating cache x...", "Job succeeded", "plain line without a prefix"]);
+});
+
+test("codeWidth is the width of the widest row, so a long line can be scrolled to", () => {
+  const rows = [{ text: "short" }, { text: "x".repeat(100) }, { text: "mid".repeat(5) }];
+  assert.equal(codeWidth(rows), Math.ceil(100 * 7.3));
+});
+
+test("codeWidth counts a wide character twice and a tab as four", () => {
+  assert.equal(codeWidth([{ text: "日本語" }]), Math.ceil(6 * 7.3));
+  assert.equal(codeWidth([{ text: "\ta" }]), Math.ceil(5 * 7.3));
+});
+
+test("codeWidth of no rows is 0", () => {
+  assert.equal(codeWidth([]), 0);
 });
