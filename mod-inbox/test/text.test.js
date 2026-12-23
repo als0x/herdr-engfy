@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { cleanText, emojify, linkHtml, plainMd, cleanTitle, splitFences } from "../mod/text.js";
 
 test("newlines and tabs become single spaces", () => {
@@ -132,4 +133,23 @@ test("splitFences keeps inline backticks in prose and treats ```code on one line
 
 test("emojify: the placeholders Lark puts for a picture, a file, a video or a voice message are words, not [emoji]", () => {
   assert.equal(emojify("see [图片] here, plus [文件] and [视频] and [语音]"), "see [picture] here, plus [file] and [video] and [voice]");
+});
+
+test("emojify knows the codes seen in real messages (thanks, big laugh) and more of Lark's standard set", () => {
+  assert.equal(emojify("[感谢][大笑]"), "🙏😆");
+  assert.equal(emojify("[再见] [干杯] [闭嘴] [咒骂] [篮球]"), "👋 🍻 🤐 🤬 🏀");
+  assert.equal(emojify("[某某表情]"), "[emoji]", "a code still not in the table stays [emoji]");
+});
+
+const lark = JSON.parse(readFileSync(new URL("./fixtures/lark-emoji-names.json", import.meta.url), "utf8")).names;
+
+test("emojify covers every emoji name Lark has: none is left as its bracket or as [emoji]", () => {
+  const missing = lark.filter((n) => { const r = emojify("[" + n + "]"); return r === "[" + n + "]" || r === "[emoji]"; });
+  assert.deepEqual(missing, []);
+});
+
+test("emojify reads names with punctuation, Latin letters or digits, and still leaves ordinary brackets alone", () => {
+  assert.equal(emojify("[什么？] [冲！] [萌虎打Call] [100分]"), "❓ 🏃 🐯 💯");
+  assert.equal(emojify("[OK] [1] [2026] [Yes] [build ok]"), "[OK] [1] [2026] [Yes] [build ok]");
+  assert.equal(emojify("[某某表情]"), "[emoji]");
 });
